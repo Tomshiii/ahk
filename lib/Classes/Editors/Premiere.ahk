@@ -4,8 +4,8 @@
  * Functions are not guaranteed to work correctly on previous versions of Premiere. I make an effort to backport as much as I can, but as I only use one version of premiere I am unlikely to catch little niche issues. Please see the version number below to know which version of Premiere I am currently using for testing.
  * @premVer 27.0
  * @author tomshi
- * @date 2026/11/26
- * @version 2.7.9
+ * @date 2026/11/30
+ * @version 2.7.10
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -386,10 +386,25 @@ class Prem extends AdobeRemoteUXP {
      */
     static getPrefPath() {
         if WinExist(this.winTitle)
-            try p := prem.__remoteUXP('properties/getPrefPath')
+            try p := this.__remoteUXP('properties/getPrefPath')
         if IsSet(p) && p != false && p != null
             return StrReplace(p, "\\", "\")
         return (FileExist(ptf['PremProfile'] "Adobe Premiere Pro Prefs")) ? ptf['PremProfile'] "Adobe Premiere Pro Prefs" : ((FileExist(ptf['PremProfile'] "Adobe Premiere Prefs")) ? ptf['PremProfile'] "Adobe Premiere Prefs" : false)
+    }
+
+    /**
+     * determines whether the current version of premiere is greater than, or equal to, a desired value
+     * @param {String} [version] the version you wish to check against
+     * @returns {null | Boolean}
+     * @example MsgBox(prem.isVerAtleast('27.1'))
+     */
+    static isVerAtleast(version) {
+        if !WinExist(this.winTitle)
+            return null
+        currentVer := this.__remoteUXP('properties/getPremVer')
+        if currentVer = null || !currentVer
+            return null
+        return VerCompare(currentVer, version) >= 0
     }
 
     /**
@@ -5103,7 +5118,7 @@ $!WheelDown::
      */
     static syncClipChannels(reverse := false) {
         clipTitle := "Modify Clip"
-        el := UIA.ElementFromHandle(clipTitle A_Space prem.winTitle,, false)
+        el := UIA.ElementFromHandle(clipTitle A_Space this.winTitle,, false)
         if !IsAudioChannelsTabActive(el)
             return null
         tree := el.FindFirst({Type: 50023})

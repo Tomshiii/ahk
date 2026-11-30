@@ -1,4 +1,4 @@
-# <> Release 2.21.x - 
+# <> Release 2.21.1 - Stability
 
 ## Functions
 - ✏️ Added `USB {`
@@ -8,7 +8,7 @@
 - ✅ Fixed `rbuttonPrem().movePlayhead()` checking `timelineColArr` indexes that don't exist
 
 ### 📝 `prem {`
-- ✏️ Added `isOperating()`
+- ✏️ Added `isOperating()`, `isVerAtleast()`
 - ✅ Fixed `__setEffContScrollbar()` causing functions to throw if no vertical scroll bar was present
 - ✅ Fixed `isClipUnderCursor()` checking `timelineColArr` indexes that don't exist
 - 📋 `getTimeline()` now accepts param `override` to update `Core Functionality.ahk` values
@@ -23,4 +23,4 @@
 - ✅ Fixed inputs getting stuck blocked if slack is closed then reopened
 
 ## Other Changes
-- ❌ Removed `My Scripts.ahk`/`QMK.ahk`/`Resolve_Example.ahk`, all hotkey assignments, and moved them into a [separate repo](<https://github.com/Tomshiii/tomshi-hotkeys>)
+- ❌ Removed `My Scripts.ahk`/`QMK.ahk`/`Resolve_Example.ahk`, as well as all of my own hotkey assignments, and moved them into a [separate repo](<https://github.com/Tomshiii/tomshi-hotkeys>)
