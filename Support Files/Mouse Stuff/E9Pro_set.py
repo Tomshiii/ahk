@@ -103,7 +103,7 @@ def read_status(seconds=7):
 def fields(s):
     if not s:
         return "no status"
-    return (f"byte2={s[2]} rate_code={s[3]} battery={s[4]} light_mode={s[6]}"
+    return (f"connected={s[1]} rate_code={s[3]} battery={s[4]} light_mode={s[6]}"
             f"  raw={s[:10].hex(' ')}")
 
 
@@ -118,6 +118,9 @@ def main():
         s = read_status(10)
         if not s:
             raise SystemExit("no status report received")
+        if s[1] == 0:
+            print("offline")
+            return
         print(f"{s[4]}%")
         return
     if cmd == "dpi":

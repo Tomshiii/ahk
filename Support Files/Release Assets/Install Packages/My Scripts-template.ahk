@@ -6,7 +6,8 @@
 #Include Classes\Settings.ahk
 #Include Classes\ptf.ahk
 #Include Classes\Startup.ahk
-
+#Include Classes\reset.ahk
+#Include Other\WinEvent.ahk
  ;// add all other required #Include's
 ; }
 

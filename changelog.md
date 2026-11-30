@@ -1,6 +1,8 @@
 # <> Release 2.21.x - 
 
 ## Functions
+- ✏️ Added `USB {`
+- ✏️ Added `winGet.isBluetoothConnected()`
 - ✅ Fixed `determineAdobeVer()` sometimes failing to return proper values for `Photoshop`
 - ✅ Fixed `getLocalVer()` using incorrect logic to set a variable
 - ✅ Fixed `rbuttonPrem().movePlayhead()` checking `timelineColArr` indexes that don't exist

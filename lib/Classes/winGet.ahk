@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to contain a library of functions that interact with windows and gain information.
  * @author tomshi
- * @date 2026/10/16
- * @version 1.8.0
+ * @date 2026/11/30
+ * @version 1.8.1
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -512,5 +512,19 @@ class WinGet {
             Sleep 50
         }
         return true
+    }
+
+    /**
+     * Determines if a bluetooth device is currently connected. This function uses `PowerShell` to read the `DEVPKEY_Device_IsConnected` property of any bluetooth device whose name matches.
+     * > ### Note
+     * > Calling `PowerShell` is slow (roughly `0.5-1s` per call). If you wish to poll for connection changes, keep your timer interval reasonable.
+     * @returns {Boolean}
+     */
+    static isBluetoothConnected(deviceName) {
+        ps := "Get-PnpDevice -Class Bluetooth | Where-Object { $_.FriendlyName -like '*" deviceName "*' } | "
+            . "ForEach-Object { (Get-PnpDeviceProperty -InstanceId $_.InstanceId "
+            . "-KeyName '{83DA6326-97A6-4088-9453-A1923F573B29} 15').Data }"
+        output := cmd.result('powershell.exe -c "' ps '"')
+        return InStr(output, "True") > 0
     }
 }
