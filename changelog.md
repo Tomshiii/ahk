@@ -5,6 +5,7 @@
 ### 📝 `prem {`
 - ✏️ Added `selectAllClipsAtCursor()`
 - ✅ Fixed `__focusTimeline()` not using UIA when it was supposed to
+- ✅ Fixed `getTimeline()` setting the `timelineYValue` a few pixels off
 
 ### 📝 `PremiereRemote`
 - ✏️ Added `custom/selectAllClipsAtPlayhead`

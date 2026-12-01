@@ -5,7 +5,7 @@
  * @premVer 27.0
  * @author tomshi
  * @date 2026/12/01
- * @version 2.7.12
+ * @version 2.7.13
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -2282,9 +2282,26 @@ class Prem extends AdobeRemoteUXP {
             keys.allWait()
             return false
         }
-        r_scrollBarPosY := middleIndex.children[middleIndex.indicies[1]].location.y-6
+        r_scrollBarPosY := __determineTopLimit()
         r_scrollBarPosX := middleIndex.children[middleIndex.indicies[1]].location.x+3
-        b_scrollBarPos := middleIndex.children[middleIndex.bottomIndex+1].location.y
+        b_scrollBarPos  := middleIndex.children[middleIndex.bottomIndex+1].location.y
+
+        __determineTopLimit() {
+            ;this.layerDivider
+            startSearch := timelineNN.FindElement({Type: 50000},, 1)
+            if !this.setShinsIMG() {
+                errorLog(ValueError("ShinsImgClass could not be set", -1))
+                return null
+            }
+            x := startSearch.location.x
+            y1 := startSearch.location.y+startSearch.location.h
+            r := this.__getPixelRegion(this.layerDivider, x, y1, x, y1+startSearch.location.h,,, &retX, &retY)
+            if !r.found {
+                errorLog(TargetError("Could not determine pixel region", -1))
+                return null
+            }
+            return retY+1
+        }
         ;// determine left edge
         __determineLeftColumn(middleIndex?) {
             allLayers := this.__getAllLayerButtonPos(, middleIndex?)
@@ -2317,7 +2334,7 @@ class Prem extends AdobeRemoteUXP {
                 activeObj.timelineRawY     := this.timelineRawY     := timelineNN.location.y
                 activeObj.timelineXValue   := this.timelineXValue   := r_scrollBarPosX                      ;accounting for the scroll bars on the right side of the timeline
                 lColumn := __determineLeftColumn(middleIndex)
-                if lColumn = null
+                if lColumn = null || r_scrollBarPosY = null
                     throw
                 activeObj.timelineXControl := this.timelineXControl := lColumn                              ;accounting for the column to the left of the timeline
                 activeObj.timelineYValue   := this.timelineYValue   := r_scrollBarPosY                      ;accounting for the area at the top of the timeline that you can drag to move the playhead
