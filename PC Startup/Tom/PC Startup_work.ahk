@@ -19,8 +19,8 @@ if !IsSet(UserSettings)
 
 SetWorkingDir(ptf.rootDir)
 
-Run(ptf.rootDir "\..\tomshi-hotkeys\My Scripts.ahk")
-Run(ptf.rootDir "\..\tomshi-hotkeys\QMK Keyboard_work.ahk")
+Run(ptf.hotkeysDir "\My Scripts.ahk")
+Run(ptf.hotkeysDir "\QMK Keyboard_work.ahk")
 Run(ptf.TimerScripts "\Alt_menu_acceleration_DISABLER.ahk")
 Run(ptf.TimerScripts "\autosave.ahk")
 Run(ptf.TimerScripts "\adobe fullscreen check.ahk")
@@ -31,8 +31,8 @@ Run(ptf["textreplace"])
 Run(ptf["HotkeylessAHK"])
 
 ;// run kleopatra
-if runApp("C:\Program Files (x86)\Gpg4win\bin\kleopatra.exe", "ahk_exe kleopatra.exe") = false
-    runApp("C:\Program Files\Gpg4win\bin\kleopatra.exe", "ahk_exe kleopatra.exe")
+if runApp(ptf.ProgFi32 "\Gpg4win\bin\kleopatra.exe", "ahk_exe kleopatra.exe") = false
+    runApp(ptf.ProgFi "\Gpg4win\bin\kleopatra.exe", "ahk_exe kleopatra.exe")
 runApp(path, name, reboot := true) {
     if !FileExist(path)
         return false
@@ -63,7 +63,7 @@ try {
     }
 }
 
-dockerFile := "C:\Program Files\Docker\Docker\Docker Desktop.exe"
+dockerFile := ptf.ProgFi "\Docker\Docker\Docker Desktop.exe"
 dockerAhk := "ahk_exe Docker Desktop.exe"
 runApp(dockerFile, dockerAhk, false)
 if WinWait(dockerAhk,, 5)
@@ -78,4 +78,4 @@ if WinWait(dockerAhk,, 5)
 Run(ptf.lib "\Functions\syncFonts.ahk W:\_Assets\fonts")
 syncDirectories(, ["W:\_Assets\cracks", "W:\_Assets\exe", "W:\_Assets\kleopatra"])
 Run(ptf.TimerScripts "\syncOnConnect.ahk")
-Run(ptf.SupportFiles "\Mouse Stuff\runMousePy.ahk")
+Run(ptf.hotkeysDir "\Mouse Stuff\runMousePy.ahk")

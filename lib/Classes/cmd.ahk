@@ -2,8 +2,8 @@
  * @description a class to contain often used cmd functions
  * @file cmd.ahk
  * @author tomshi
- * @date 2026/11/11
- * @version 1.3.3
+ * @date 2026/12/01
+ * @version 1.3.4
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -11,6 +11,7 @@
 #Include Classes\errorLog.ahk
 #Include Classes\obj.ahk
 #Include Classes\explorer.ahk
+#Include Classes\ptf.ahk
 #Include Other\pipeCommand.ahk
 ; }
 
@@ -36,7 +37,7 @@ class cmd {
             errorLog(ValueError("Too many Parameters passed to function", -1),,, 1)
         }
         elevation  := (admin = true) ? "*RunAs " : ""
-        defaultDir := (admin = true) ? A_WinDir "\System32" : "C:\Users\" A_UserName
+        defaultDir := (admin = true) ? A_WinDir "\System32" : ptf.UserProfile
         Params := ["", defaultDir, ""]
         if IsSet(runParams) {
             for i, v in runParams {

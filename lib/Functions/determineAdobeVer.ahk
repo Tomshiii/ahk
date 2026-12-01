@@ -2,6 +2,7 @@
 #Include '%A_Appdata%\tomshi\lib'
 #Include Classes\Settings.ahk
 #Include Classes\CLSID_Objs.ahk
+#Include Classes\ptf.ahk
 #Include Functions\checkBool.ahk
 #Include Other\FileGetExtendedProp.ahk
 #Include Other\Array.ahk
@@ -44,7 +45,7 @@ determineAdobeVer(exeNames) {
         SplitPath(settPath,, &outDir)
         SplitPath(outDir,, &progDir)
         SplitPath(progDir, &yearStr)
-        regInstalledVer := EnvGet("ProgramFiles") "\Adobe\" yearStr "\Photoshop.exe"
+        regInstalledVer := ptf.ProgFi "\Adobe\" yearStr "\Photoshop.exe"
     }
     if !regInstalledVer || !FileExist(regInstalledVer)
         return false

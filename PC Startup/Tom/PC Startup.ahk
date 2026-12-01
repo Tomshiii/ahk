@@ -18,8 +18,8 @@ if !IsSet(UserSettings)
 
 SetWorkingDir(ptf.rootDir)
 
-Run(ptf.rootDir "\..\tomshi-hotkeys\My Scripts.ahk")
-Run(ptf.rootDir "\..\tomshi-hotkeys\QMK Keyboard.ahk")
+Run(ptf.hotkeysDir "\My Scripts.ahk")
+Run(ptf.hotkeysDir "\QMK Keyboard.ahk")
 Run(ptf.TimerScripts "\Alt_menu_acceleration_DISABLER.ahk")
 ; Run(ptf.TimerScripts "\autodismiss error.ahk") ;// adobe added a toggle
 ;Run(A_WorkingDir "\Premiere_RightClick.ahk" ;#include(d) in main script now)
@@ -56,7 +56,8 @@ if ptf.rootDir = "E:\Github\ahk" && A_UserName = "Tom" && A_ComputerName = "TomP
     syncDirectories()
     Run(ptf.TimerScripts "\syncOnConnect.ahk")
     ;// run kleopatra
-    runApp("C:\Program Files (x86)\Gpg4win\bin\kleopatra.exe", "ahk_exe kleopatra.exe")
+    if runApp(ptf.ProgFi32 "\Gpg4win\bin\kleopatra.exe", "ahk_exe kleopatra.exe") = false
+        runApp(ptf.ProgFi "\Gpg4win\bin\kleopatra.exe", "ahk_exe kleopatra.exe")
 
     try {
         for memory in ComObjGet("winmgmts:").ExecQuery("SELECT * FROM Win32_PhysicalMemory") {
@@ -81,10 +82,10 @@ else if FileExist(ptf["textreplaceUser"])
 if FileExist(ptf["HotkeylessAHK"])
     Run(ptf["HotkeylessAHK"])
 
-dockerFile := "C:\Program Files\Docker\Docker\Docker Desktop.exe"
+dockerFile := ptf.ProgFi "\Docker\Docker\Docker Desktop.exe"
 dockerAhk := "ahk_exe Docker Desktop.exe"
 runApp(dockerFile, dockerAhk, false)
 if WinWait(dockerAhk,, 5)
     WinMinimize(dockerAhk)
 
-Run(ptf.SupportFiles "\Mouse Stuff\runMousePy.ahk")
+Run(ptf.hotkeysDir "\Mouse Stuff\runMousePy.ahk")

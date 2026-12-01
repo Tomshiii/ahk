@@ -4,8 +4,8 @@
  * Functions are not guaranteed to work correctly on previous versions of Premiere. I make an effort to backport as much as I can, but as I only use one version of premiere I am unlikely to catch little niche issues. Please see the version number below to know which version of Premiere I am currently using for testing.
  * @premVer 27.0
  * @author tomshi
- * @date 2026/11/30
- * @version 2.7.10
+ * @date 2026/12/01
+ * @version 2.7.11
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -194,7 +194,7 @@ class Prem extends AdobeRemoteUXP {
      */
     static __getPremLocale() {
         try {
-            p := loadXML(FileRead(EnvGet("ProgramFiles") "\Adobe\Adobe Premiere Pro " SubStr(A_YYYY, 1, 2) SubStr(this.currentSetVer, 1, 2) "\AMT\application.xml"))
+            p := loadXML(FileRead(ptf.ProgFi "\Adobe\Adobe Premiere Pro " SubStr(A_YYYY, 1, 2) SubStr(this.currentSetVer, 1, 2) "\AMT\application.xml"))
             node := p.selectSingleNode('/Configuration/Payload/Data[@key="installedLanguages"]')
             return node.text
         }
@@ -297,7 +297,7 @@ class Prem extends AdobeRemoteUXP {
 
     ;// PremiereRemote variables
     static remoteDirUXP := A_AppData "\Adobe\UXP\Plugins\External\PremiereRemote-uxp\client"
-    static ccxDirUXP    := EnvGet("CommonProgramFiles") "\Adobe\UXP\Plugins\External"
+    static ccxDirUXP    := ptf.ProgCommon "\Adobe\UXP\Plugins\External"
     static indexFileUXP := this.remoteDirUXP "\src\generated\registry.ts"
     static funcDirUXP   := this.remoteDirUXP "\src\actions"
 

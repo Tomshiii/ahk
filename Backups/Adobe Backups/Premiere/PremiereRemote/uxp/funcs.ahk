@@ -1,6 +1,7 @@
 ; { \\ #Includes
 #Include '%A_Appdata%\tomshi\lib'
 #Include Classes\notifyExt.ahk
+#Include Classes\ptf.ahk
 #Include Other\UIA\UIA.ahk
 ; }
 
@@ -79,7 +80,7 @@ __startUXP(title := "ahk_exe Adobe UXP Developer Tools.exe") {
 }
 
 ; kill UDT and launch it again; readiness is handled by __uxpReadRow's UIA wait
-__uxpRestart(fullTitle, exePath := "C:\Program Files\Adobe\Adobe UXP Developer Tools\Adobe UXP Developer Tools.exe") {
+__uxpRestart(fullTitle, exePath := ptf.ProgFi "\Adobe\Adobe UXP Developer Tools\Adobe UXP Developer Tools.exe") {
     exeName := "Adobe UXP Developer Tools.exe"
     try ProcessClose(exeName)
     ProcessWaitClose(exeName, 3)

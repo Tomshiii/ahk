@@ -2,6 +2,7 @@
 #Include funcs.ahk
 #Include '%A_Appdata%\tomshi\lib'
 #Include Classes\notifyExt.ahk
+#Include Classes\ptf.ahk
 #Include Other\UIA\UIA.ahk
 ; }
 
@@ -11,9 +12,9 @@
 ;// as it's only currently designed to find the first "start" button and press it
 
 dockerAhk := "ahk_exe Docker Desktop.exe"
-dockerFile := "C:\Program Files\Docker\Docker\Docker Desktop.exe"
+dockerFile := ptf.ProgFi "\Docker\Docker\Docker Desktop.exe"
 uxpAHK := "ahk_exe Adobe UXP Developer Tools.exe"
-uxpFile := "C:\Program Files\Adobe\Adobe UXP Developer Tools\Adobe UXP Developer Tools.exe"
+uxpFile := ptf.ProgFi "\Adobe\Adobe UXP Developer Tools\Adobe UXP Developer Tools.exe"
 
 
 ;// ======= docker =======

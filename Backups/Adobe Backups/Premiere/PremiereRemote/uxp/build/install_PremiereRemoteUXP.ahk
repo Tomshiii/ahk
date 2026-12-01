@@ -4,6 +4,7 @@
 #Include Classes\cmd.ahk
 #Include Classes\Apps\docker.ahk
 #Include Classes\constants.ahk
+#Include Classes\ptf.ahk
 ; }
 
 try ec := A_Args[1]
@@ -19,8 +20,7 @@ if RegRead("HKEY_CURRENT_USER\Software\Adobe\CSXS.12", "PlayerDebugMode", "0") !
 
 if !docker.isInstalled()
     ExitApp(CONST.ErrorCode.DOCKER_NOT_INSTALLED)
-commonFiles := EnvGet("CommonProgramFiles")
-if !DirExist(commonFiles "\Adobe")
+if !DirExist(ptf.ProgCommon "\Adobe")
     ExitApp(CONST.ErrorCode.ADOBE_NOT_INSTALLED)
 
 ccxPath   := currentDir "\de.sebinside.premiereremote_premierepro.ccx"
@@ -36,7 +36,7 @@ loop {
         ExitApp(CONST.ErrorCode.PREMIEREREMOTE_INSTALL_CANCEL)
     continue
 }
-uxpDir := commonFiles "\Adobe\UXP\Plugins\External"
+uxpDir := ptf.ProgCommon "\Adobe\UXP\Plugins\External"
 upi    := ".\UnifiedPluginInstallerAgent.exe"
 c := Format('mkdir "{1}" 2>nul & {2} /install "{3}" || exit /b 101 & timeout /t 2 /nobreak >nul & {2} /install "{4}" || exit /b 101'
           , uxpDir, upi, ccxPath, aeCCXPath)

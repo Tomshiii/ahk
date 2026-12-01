@@ -49,7 +49,7 @@ if !DirExist(A_AppData "\Adobe") {
 ;// folders into `<installDir>\premiereRemote` and this script installs them from there
 extensionsPath := A_AppData "\Adobe\CEP\extensions"
 uxpPluginsPath := A_AppData "\Adobe\UXP\Plugins\External"
-uxpCCXDir      := EnvGet("CommonProgramFiles") "\Adobe\UXP\Plugins\External"
+uxpCCXDir      := EnvGet("CommonProgramFiles") "\Adobe\UXP\Plugins\External" ;// avoid using ptf during installation
 stagingDir     := installDir "\premiereRemote"
 cepStaging     := stagingDir "\cep"
 uxpStaging     := stagingDir "\uxp\PremiereRemote-uxp"
@@ -150,7 +150,7 @@ try {
     ;// confirm Premiere will actually load the version we just staged
     if RegExMatch(FileRead(uxpDst "\client\manifest.json"), '"version"\s*:\s*"([^"]+)"', &m) {
         found := false
-        loop files EnvGet("CommonProgramFiles") "\Adobe\UXP\Plugins\External\de.sebinside.premiereremote_*", "D" {
+        loop files EnvGet("CommonProgramFiles") "\Adobe\UXP\Plugins\External\de.sebinside.premiereremote_*", "D" { ;// avoid using ptf during installation
             if A_LoopFileName = "de.sebinside.premiereremote_" m[1] {
                 found := true
                 break

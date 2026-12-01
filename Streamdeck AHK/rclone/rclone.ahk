@@ -5,11 +5,12 @@
 
 ; { \\ #Includes
 #Include '%A_Appdata%\tomshi\lib'
+#Include Classes\ptf.ahk
 #Include Functions\base64Encode.ahk
 ; }
 
 class rclone {
-    static sshKey  := "C:\Users\Tom\.ssh\qnap_id"
+    static sshKey  := ptf.UserProfile "\.ssh\qnap_id"
     static sshHost := "Tom@169.254.112.150"
 
     ; shared bash prelude: resolve_path <relative path under ROOT> <allow_missing 0|1>

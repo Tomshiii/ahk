@@ -301,7 +301,7 @@ ccxLoc        := ptf.rootDir "\Backups\Adobe Backups\Premiere\PremiereRemote\uxp
 ccxName       := "de.sebinside.premiereremote_premierepro.ccx"
 aeCcxLoc      := ptf.rootDir "\Backups\Adobe Backups\After Effects\AERemote\UXP\build\"
 aeCcxName     := "de.sebinside.aeremote_ae.ccx"
-sevenZipExe   := "C:\Program Files\7-Zip\7z.exe"
+sevenZipExe   := ptf.ProgFi "\7-Zip\7z.exe"
 if !DirExist(uxpInstallLoc)
     throw TargetError("Couldn't find the local UXP PremiereRemote client folder`n" uxpInstallLoc)
 metaFile := ccxLoc "ccx.version"   ;// last version I actually shipped

@@ -1,6 +1,7 @@
 ; { \\ #Includes
 #Include '%A_Appdata%\tomshi\lib'
 #Include Classes\cmd.ahk
+#Include Classes\ptf.ahk
 ; }
 
 /**
@@ -16,7 +17,7 @@
  */
 /* getExtensionVersion(extName := "PremiereRemote", returnDir := false) {
     roots := [
-        EnvGet("CommonProgramFiles") "\Adobe\UXP\Plugins\External",  ; per-machine (UPI)
+        ptf.ProgCommon "\Adobe\UXP\Plugins\External",  ; per-machine (UPI)
     ]
 
     for root in roots {
@@ -48,7 +49,7 @@
  * @param prog    host app passed to `/list`; derived from `extName` when omitted
  * @returns {String} first listed version, or `""` if not installed
  */
-getExtensionVersion(extName := "PremiereRemote", prog := "", workDir := EnvGet("CommonProgramFiles") "\Adobe\Adobe Desktop Common\RemoteComponents\UPI\UnifiedPluginInstallerAgent") {
+getExtensionVersion(extName := "PremiereRemote", prog := "", workDir := ptf.ProgCommon "\Adobe\Adobe Desktop Common\RemoteComponents\UPI\UnifiedPluginInstallerAgent") {
     static progFor := Map("PremiereRemote", "Premiere Pro", "AERemote", "After Effects")
     RegExEscape(str) => RegExReplace(str, "[\\.*?+\[\]{}|()^$]", "\$0")
 

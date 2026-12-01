@@ -66,7 +66,7 @@ if isCCx || isAE_CCx {
     src         := InstalledDir "\client\build"
     manifestSrc := InstalledDir "\client\manifest.json"
     aeManifest  := InstalledDir "\client\manifest.ae.json"   ; generated, lives outside build\ so xcopy won't pick it up
-    baseDir     := "C:\Program Files\Common Files\Adobe\UXP\Plugins\External\"
+    baseDir     := ptf.ProgCommon "\Adobe\UXP\Plugins\External\"
 
     targets := []
     if isCCx

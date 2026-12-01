@@ -1,8 +1,8 @@
 /************************************************************************
  * @description a class to contain functions used to action all active ahk scripts. These functions are designed specifically for my repo and may encounter unexpected issues with other scripts
  * @author tomshi
- * @date 2026/11/11
- * @version 1.1.18
+ * @date 2026/12/01
+ * @version 1.1.19
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -14,6 +14,7 @@
 #Include Classes\obj.ahk
 #Include Classes\Mip.ahk
 #Include Classes\CLSID_Objs.ahk
+#Include Classes\ptf.ahk
 #Include Functions\detect.ahk
 #Include Classes\winGet.ahk
 #Include Classes\winExt.ahk
@@ -94,7 +95,7 @@ class reset {
             return
         installDir := RegRead("HKEY_LOCAL_MACHINE\SOFTWARE\AutoHotkey", "InstallDir", 0)
         if !installDir || !FileExist(installDir "\UX\ui-editor.ahk"){
-            path := "C:\Program Files\AutoHotkey\ui-editor.ahk"
+            path := ptf.ProgFi "\AutoHotkey\ui-editor.ahk"
             MsgBox("Couldn't find the ``ui-editor.ahk`` script, Unless ahk was installed elsewhere, it's usually found here:`n" path)
             return
         }

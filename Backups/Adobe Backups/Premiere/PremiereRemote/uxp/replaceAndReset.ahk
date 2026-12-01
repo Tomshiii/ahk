@@ -3,6 +3,7 @@
 #Include '%A_Appdata%\tomshi\lib'
 #Include Classes\constants.ahk
 #Include Classes\winGet.ahk
+#Include Classes\ptf.ahk
 #Include Functions\getCCXVersion.ahk
 #Include Functions\determineAdobeVer.ahk
 #Include Other\JSON.ahk
@@ -47,7 +48,7 @@ if FileExist(manifest) {
 
 ;// ======= docker =======
 dockerAhk := "ahk_exe Docker Desktop.exe"
-dockerFile := "C:\Program Files\Docker\Docker\Docker Desktop.exe"
+dockerFile := ptf.ProgFi "\Docker\Docker\Docker Desktop.exe"
 __runAndWait(dockerAhk, dockerFile, true,, 0)
 
 prReplace := RunWait("replacePremRemote.ahk false " ec)

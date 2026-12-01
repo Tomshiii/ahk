@@ -3,8 +3,8 @@
  * Functions are not guaranteed to work correctly on previous versions of AE. Please see the version number below to know which version of AE I am currently using for testing.
  * @aeVer 27.0
  * @author tomshi
- * @date 2026/11/20
- * @version 1.7.2
+ * @date 2026/12/01
+ * @version 1.7.3
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -331,7 +331,7 @@ class AE extends AdobeRemoteUXP {
      */
     static __getAELocale() {
         try {
-            p := loadXML(FileRead(EnvGet("ProgramFiles") "\Adobe\Adobe After Effects " SubStr(A_YYYY, 1, 2) SubStr(this.currentSetVer, 1, 2) "\Support Files\AMT\application.xml"))
+            p := loadXML(FileRead(ptf.ProgFi "\Adobe\Adobe After Effects " SubStr(A_YYYY, 1, 2) SubStr(this.currentSetVer, 1, 2) "\Support Files\AMT\application.xml"))
             node := p.selectSingleNode('/Configuration/Payload/Data[@key="installedLanguages"]')
             return node.text
         }

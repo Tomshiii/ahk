@@ -1,24 +1,54 @@
 /************************************************************************
  * @description A collection of file & directory paths. Stands for Point to File.
  * @author tomshi
- * @date 2026/09/17
- * @version 1.3.8
+ * @date 2026/12/01
+ * @version 1.4.0
  ***********************************************************************/
 
 ; { \\ #Includes
 #Include "%A_Appdata%\tomshi\lib"
 #Include Classes\Settings.ahk
+#Include *i Classes\winGet.ahk
 #Include *i Other\JSON.ahk
 ; }
 
 class ptf {
+    ;System
+    /** ie. `C:\Users\Tom\AppData\Local` */
+    static LocalAppData      := EnvGet("LOCALAPPDATA")
+    /** The Program Files directory for the system install (will return x86 on 32bit sys). ie. `C:\Program Files` */
+    static ProgFi            := EnvGet("ProgramFiles")
+    /** Specifically the x86 Program Files directory. ie. `C:\Program Files (x86)` */
+    static ProgFi32          := EnvGet('ProgramFiles(x86)')
+    /** The `\Program Files\Common\` directory for the system install (will return x86 on 32bit sys).\
+     * ie. `C:\Program Files\Common Files` */
+    static ProgCommon        := EnvGet("CommonProgramFiles")
+    /**
+     * Specifically the x86 `\Program Files (x86)\Common` directory.\
+     * ie. `C:\Program Files (x86)\Common Files` */
+    static ProgCommon32      := EnvGet("CommonProgramFiles(x86)")
+    /** ie. `C:\Users\Tom` */
+    static UserProfile       := EnvGet("USERPROFILE")
+
     UserSettings := UserPref(true)
+
     ;general
+
     static rootDir {
         get {
             try return FileRead(A_AppData "\tomshi\installDir")
             catch {
                 return (!this().UserSettings.ignoreVersionWarningList.has(A_ScriptName)) ? FileRead(A_AppData "\tomshi\installDir") : ""
+            }
+        }
+    }
+    static hotkeysDir {
+        get {
+            try {
+                hotkeysPath := WinGet.pathU(this.rootDir "\..\tomshi-hotkeys")
+                return DirExist(hotkeysPath) ? hotkeysPath : this.rootDir
+            } catch {
+                return this.rootDir
             }
         }
     }
@@ -40,7 +70,7 @@ class ptf {
     static EditingStuff      := this.MyDir "\_Editing Stuff"
     static comms             := this.MyDir "\comms"
     static LioranBoardDir    := "F:\Twitch\lioranboard\LioranBoard Receiver(PC)"
-    static musicDir          := "C:\Users\" A_UserName "\Music\"
+    static musicDir          := this.UserProfile "\Music\"
 
     ;Other Programs
     static mpvWintitle       := "ahk_class mpv"
@@ -67,11 +97,6 @@ class ptf {
     ;Icons
     static Icons             := this.SupportFiles "\Icons"
     static guiIMG            := this.SupportFiles "\images"
-
-    ;System
-    static LocalAppData      := "C:\Users\" A_UserName "\AppData\Local"
-    static ProgFi            := "C:\Program Files"
-    static ProgFi32          := "C:\Program Files (x86)"
 
     /**
      * determines the imagesearch version for an adobe app to use. Uses my json list

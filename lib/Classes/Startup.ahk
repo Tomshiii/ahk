@@ -2,8 +2,8 @@
  * @description A collection of functions that run on `My Scripts.ahk` Startup
  * @file Startup.ahk
  * @author tomshi
- * @date 2026/11/27
- * @version 1.9.21
+ * @date 2026/12/01
+ * @version 1.9.22
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -460,7 +460,7 @@ class Startup {
             }
             return (count = 1) ? SubStr(dirName, -2) : default
         }
-        dirFold := "C:\Program Files\Adobe"
+        dirFold := ptf.ProgFi "\Adobe"
         setPremYear := __determineYear(dirFold, "Adobe Premiere Pro", ptf.PremYearVer)
         setAEYear   := __determineYear(dirFold, "Adobe After Effects", ptf.aeYearVer)
         /* setPremYear := IsSet(p) && p.HasOwnProp('version') ? SubStr(p.version, 1, 2) : __determineYear(dirFold, "Adobe Premiere Pro", ptf.PremYearVer)

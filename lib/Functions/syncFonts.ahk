@@ -1,6 +1,7 @@
 ; { \\ #Includes
 #Include '%A_Appdata%\tomshi\lib'
 #Include Classes\notifyExt.ahk
+#Include Classes\ptf.ahk
 ; }
 
 ;// this entire script is ai generated. Use at your own risk
@@ -125,7 +126,7 @@ installMissingFonts(dir, allUsers := false) {
             unreadable.Push(A_LoopFileFullPath)
             continue
         }
-        if FileExist(EnvGet("LOCALAPPDATA") "\Microsoft\Windows\Fonts\" A_LoopFileName) {
+        if FileExist(ptf.LocalAppData "\Microsoft\Windows\Fonts\" A_LoopFileName) {
             skipped++
             continue
         }
@@ -166,7 +167,7 @@ installFont(path, allUsers := false) {
             throw Error("Installing for all users needs an elevated script", -1)
         destDir := A_WinDir "\Fonts", regRoot := "HKLM", regData := fileName
     } else {
-        destDir := EnvGet("LOCALAPPDATA") "\Microsoft\Windows\Fonts", regRoot := "HKCU"
+        destDir := ptf.LocalAppData "\Microsoft\Windows\Fonts", regRoot := "HKCU"
     }
     DirCreate(destDir)
     dest := destDir "\" fileName

@@ -3,8 +3,8 @@
  * Last tested in the version of Photoshop listed below
  * @psVer 27.1
  * @author tomshi
- * @date 2026/11/12
- * @version 1.3.8
+ * @date 2026/12/01
+ * @version 1.3.9
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -57,7 +57,7 @@ class PS {
         try {
             appVers := determineAdobeVer({baseName: "Photoshop.exe", beta: "Photoshop.exe"})
             SplitPath(appVers.path,, &yearDir)
-            p := loadXML(FileRead(EnvGet("ProgramFiles") "\Adobe\Adobe Photoshop " SubStr(yearDir, -4) "\AMT\application.xml"))
+            p := loadXML(FileRead(ptf.ProgFi "\Adobe\Adobe Photoshop " SubStr(yearDir, -4) "\AMT\application.xml"))
             node := p.selectSingleNode('/Configuration/Payload/Data[@key="installedLanguages"]')
             return node.text
         }
