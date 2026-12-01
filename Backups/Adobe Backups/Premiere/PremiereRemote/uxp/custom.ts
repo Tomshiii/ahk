@@ -666,9 +666,9 @@ export async function selectAllClipsAtPlayhead(
         ];
     }
 
+    // no clearSelection(): setSelection replaces the current selection
     let ok = false;
     if (hits.length > 0) {
-        await sequence.clearSelection();
         await ppro.TrackItemSelection.createEmptySelection((newSelection) => {
             for (const hit of hits) {
                 newSelection.addItem(hit.item, true);

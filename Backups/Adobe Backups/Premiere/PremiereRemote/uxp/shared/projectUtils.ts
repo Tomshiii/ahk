@@ -144,6 +144,8 @@ export async function gatherSelectedVideoClips(sequence: Sequence, trackCount: n
  * gathers every clip on the given tracks that spans `time` (start <= time < end),
  * regardless of selection or track targeting. Mirrors gatherSelectedVideoClips:
  * tracks and clips are resolved in parallel, ordered by track index.
+ * Reads the start of every clip rather than binary searching: probing only a few clips per track made Premiere return nulls
+ * at the probed indices, while reading every clip never did (cause inside Premiere, not identified).
  */
 export async function gatherClipsAtTime(
     sequence: Sequence,
@@ -157,32 +159,43 @@ export async function gatherClipsAtTime(
 
     const perTrack = await Promise.all(tracks.map(async (track, trackIndex) => {
         if (!track) return [];
-        const items = track.getTrackItems(ppro.Constants.TrackItemType.CLIP, false) ?? [];
-        if (items.length === 0 || items.some((i: any) => !i)) return [];
+        const name = `${isVideo ? "V" : "A"}${trackIndex}`;
+        let items = track.getTrackItems(ppro.Constants.TrackItemType.CLIP, false) ?? [];
+        const clips: any[] = new Array(items.length);
+        const starts: TickTime[] = new Array(items.length);
 
-        // Clips on a track are ordered by start and can't overlap, so binary search for the
-        // last clip starting at or before `time` (~log2(N) calls) instead of reading every clip.
-        let lo = 0, hi = items.length - 1, candidate = -1;
-        let candidateStart: TickTime | null = null;
-        while (lo <= hi) {
-            const mid = (lo + hi) >> 1;
-            const start: TickTime = await items[mid].getStartTime();
-            if (start.ticksNumber <= time.ticksNumber) {
-                candidate = mid;
-                candidateStart = start;
-                lo = mid + 1;
-            } else {
-                hi = mid - 1;
+        // Premiere intermittently returns null for the odd item in the list (most often the clip under the playhead).
+        // The list can only be re-fetched whole, but that's one cheap call, so re-fetch it and read only the missing clips.
+        let pending = items.map((_: any, i: number) => i);
+        for (let attempt = 0; pending.length > 0; attempt++) {
+            if (attempt > 0) {
+                if (attempt > 3) {
+                    throw new Error(`${name}: getTrackItems still returned null at [${pending}] of ${items.length} items after 3 re-fetches (time ${time.ticksNumber})`);
+                }
+                await new Promise((resolve) => setTimeout(resolve, 10));
+                const refreshed = track.getTrackItems(ppro.Constants.TrackItemType.CLIP, false) ?? [];
+                if (refreshed.length !== items.length) throw new Error(`${name}: track changed while reading (${items.length} -> ${refreshed.length} items)`);
+                items = refreshed;
             }
+            await Promise.all(pending.filter((i: number) => items[i]).map(async (i: number) => {
+                starts[i] = await items[i].getStartTime();
+                clips[i] = items[i];
+            }));
+            pending = pending.filter((i: number) => !clips[i]);
         }
-        if (candidate === -1 || !candidateStart) return [];
 
-        const end: TickTime = await items[candidate].getEndTime();
-        // end is exclusive so the playhead sitting on a cut picks the incoming clip only
-        if (time.ticksNumber < end.ticksNumber) {
-            return [{ trackIndex, item: items[candidate], start: candidateStart, end } as SelectedVideoClip];
+        // clips on a track never overlap, so the only clip that can contain `time` is the one with the greatest start at or before it
+        let best = -1;
+        for (let k = 0; k < starts.length; k++) {
+            if (starts[k].ticksNumber <= time.ticksNumber && (best === -1 || starts[k].ticksNumber > starts[best].ticksNumber)) best = k;
         }
-        return [];
+        if (best === -1) return [];
+
+        const end: TickTime = await clips[best].getEndTime();
+        // end is exclusive so the playhead sitting on a cut picks the incoming clip only
+        return time.ticksNumber < end.ticksNumber
+            ? [{ trackIndex, item: clips[best], start: starts[best], end } as SelectedVideoClip]
+            : [];
     }));
 
     return perTrack.flat();

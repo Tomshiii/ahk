@@ -5,6 +5,14 @@
 			"path": "../.."
 		},
 		{
+			"name": "tomshi-hotkeys",
+			"path": "../../../tomshi-hotkeys"
+		},
+		{
+			"name": "PremiereRemote",
+			"path": "../../../PremiereRemote"
+		},
+		{
 			"name": "ahk_wiki",
 			"path": "../../../ahk_wiki"
 		},
@@ -15,14 +23,6 @@
 		{
 			"name": "ThioJoe-AHK-Scripts",
 			"path": "../../../ThioJoe-AHK-Scripts"
-		},
-		{
-			"name": "PremiereRemote",
-			"path": "../../../PremiereRemote"
-		},
-		{
-			"name": "tomshi-hotkeys",
-			"path": "../../../tomshi-hotkeys"
 		}
 	],
 	"settings": {
