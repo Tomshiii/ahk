@@ -2,8 +2,8 @@
  * @description a class to contain often used functions relating to keys
  * @file key.ahk
  * @author tomshi
- * @date 2025/12/20
- * @version 1.2.0
+ * @date 2026/12/01
+ * @version 1.2.1
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -137,6 +137,7 @@ class keys {
         if Type(which) != "Integer" {
             ;// throw
             errorLog(TypeError("Incorrect Type in Parameter #1", -1, which),,, 1)
+            return false
         }
         getKeys := getHotkeysArr()
         for i, v in getKeys {

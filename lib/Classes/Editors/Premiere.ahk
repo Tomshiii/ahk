@@ -5,7 +5,7 @@
  * @premVer 27.0
  * @author tomshi
  * @date 2026/12/01
- * @version 2.7.11
+ * @version 2.7.12
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -1982,11 +1982,9 @@ class Prem extends AdobeRemoteUXP {
                 if !t := premUIA_Values.getLivePanel('timelineWindow', uiaObj?)
                     return false
                 timelineUIA := t[1]
-                children    := timelineUIA.Children
-                lastEntry   := children[children.Length].Children ;// children[children.Length] = UI_InteractiveControlView
-                if lastEntry.Name != "UI_Button"
-                    throw
-                lastEntry[1].Invoke()                             ;// lastEntry[1] = UI_Button
+                lastEntry   := timelineUIA.FindElement({Name:"UI_InteractiveControlView", Type: 50025}, 2, -1)
+                UIButt := lastEntry.FindElement({Name:"UI_Button", Type: 50000})
+                UIButt.Invoke()
                 return true
             }
             return false
@@ -5263,6 +5261,69 @@ $!WheelDown::
         try items := flyout.FindElements({Type: 50025, Name: "%", matchmode: "Substring"})
         prog.invoke()
         return (IsSet(items) && Type(items) = "Array" ? (items.length > 0) : null)
+    }
+
+    /**
+     * Moves the playhead to the cursors position, then selects all clips at that position regardless of track targeting.
+     * @param {Boolean} [incAudio=true] whether to include audio tracks in your selection
+     * @param {Boolean} [incVideo=true] whether to include video tracks in your selection
+     */
+    static selectAllClipsAtCursor(incAudio := true, incVideo := true) {
+        if !ogKeys := keys.allWait() {
+            errorLog("Failed to determine the hotkey", -1)
+            return
+        }
+        blocker := block_ext()
+        blocker.On()
+
+        premActive    := WinActive(this.winTitle) && !WinExist("ahk_class PLUGPLUG_UI_NATIVE_WINDOW_CLASS_NAME")
+        premTitle     := WinGet.PremName()
+        checkType     := (Type(premTitle) != "Object")
+        checkTitle    := isObjHasProp(premTitle, "winTitle", false) && isObjHasProp(premTitle, "titleCheck", -1)
+        dialogueClass := this.__checkDialogueClass()
+        coord.s()
+        origMouse   := obj.MousePos()
+        checkCoords := this.__checkCoords(origMouse)
+        if !premActive || (premActive && CaretGetPos(&x, &y)) || (premActive && !checkCoords) || (!premTitle || checkType || !checkTitle) || !dialogueClass {
+            SendInput("{" ogKeys[ogKeys.length] "}")
+            blocker.Off()
+            errorLog(Error("cursor isn't within the timeline", -1))
+            return
+        }
+        if !this.__checkPremRemoteFunc(["custom/getPlayheadPosTicks", "custom/setPlayheadPosTicks", "custom/selectAllClipsAtPlayhead"]) {
+            blocker.Off()
+            errorLog(MethodError("Cannot determine PremiereRemote function", -1))
+            return
+        }
+        timelineActive := premUIA_Values.__isPremPanelActive('timelineWindow')
+        if !timelineActive || timelineActive == null {
+            blocker.Off()
+            errorLog(Error("timeline panel isn't active"))
+            return
+        }
+        currentMousePos := obj.MousePos()
+
+        t := this.__remoteUXP('custom/getPlayheadPosTicks')
+        if t = null {
+            blocker.Off()
+            errorLog(MethodError("Failed to retrieve playhead tick position", -1))
+            return
+        }
+        SendInput(KSA.prem.playheadtoCursor)
+        startTick := A_TickCount
+        loop {
+            if A_TickCount-startTick >= 3000 {
+                blocker.Off()
+                errorLog(TimeoutError("Waiting for the playhead to move failed"))
+                return
+            }
+            pix := this.__getPixelRegion(this.playhead, currentMousePos.x-1, currentMousePos.y, currentMousePos.x+1, currentMousePos.y,, premTitle.wintitle)
+            if pix.found = true
+                break
+            continue
+        }
+        this.__remoteUXP('custom/selectAllClipsAtPlayhead', true, "restoreTicks=" t, "includeVideo=" (incVideo=true ? "true" : "false"), "includeAudio=" (incAudio=true ? "true" : "false"), "skipLocked=true")
+        blocker.Off()
     }
 
     __Delete() {

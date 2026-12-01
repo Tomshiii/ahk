@@ -2,6 +2,10 @@
 
 ## Functions
 
+### 📝 `prem {`
+- ✏️ Added `selectAllClipsAtCursor()`
+- ✅ Fixed `__focusTimeline()` not using UIA when it was supposed to
+
 ### 📝 `PremiereRemote`
 - ✏️ Added `custom/selectAllClipsAtPlayhead`
 
