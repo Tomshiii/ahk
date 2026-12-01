@@ -141,6 +141,54 @@ export async function gatherSelectedVideoClips(sequence: Sequence, trackCount: n
 }
 
 /**
+ * gathers every clip on the given tracks that spans `time` (start <= time < end),
+ * regardless of selection or track targeting. Mirrors gatherSelectedVideoClips:
+ * tracks and clips are resolved in parallel, ordered by track index.
+ */
+export async function gatherClipsAtTime(
+    sequence: Sequence,
+    trackCount: number,
+    time: TickTime,
+    isVideo: boolean = true
+): Promise<SelectedVideoClip[]> {
+    const tracks = await Promise.all(
+        Array.from({ length: trackCount }, (_, t) => isVideo ? sequence.getVideoTrack(t) : sequence.getAudioTrack(t))
+    );
+
+    const perTrack = await Promise.all(tracks.map(async (track, trackIndex) => {
+        if (!track) return [];
+        const items = track.getTrackItems(ppro.Constants.TrackItemType.CLIP, false) ?? [];
+        if (items.length === 0 || items.some((i: any) => !i)) return [];
+
+        // Clips on a track are ordered by start and can't overlap, so binary search for the
+        // last clip starting at or before `time` (~log2(N) calls) instead of reading every clip.
+        let lo = 0, hi = items.length - 1, candidate = -1;
+        let candidateStart: TickTime | null = null;
+        while (lo <= hi) {
+            const mid = (lo + hi) >> 1;
+            const start: TickTime = await items[mid].getStartTime();
+            if (start.ticksNumber <= time.ticksNumber) {
+                candidate = mid;
+                candidateStart = start;
+                lo = mid + 1;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        if (candidate === -1 || !candidateStart) return [];
+
+        const end: TickTime = await items[candidate].getEndTime();
+        // end is exclusive so the playhead sitting on a cut picks the incoming clip only
+        if (time.ticksNumber < end.ticksNumber) {
+            return [{ trackIndex, item: items[candidate], start: candidateStart, end } as SelectedVideoClip];
+        }
+        return [];
+    }));
+
+    return perTrack.flat();
+}
+
+/**
  * parse comma separate string
  */
 export function parseTrackList(input: string): Set<number> {

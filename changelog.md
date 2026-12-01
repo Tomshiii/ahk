@@ -2,6 +2,9 @@
 
 ## Functions
 
+### 📝 `PremiereRemote`
+- ✏️ Added `custom/selectAllClipsAtPlayhead`
+
 ### 📝 `ptf {`
 - ✏️ Added `ProgCommon`, `ProgCommon32`, `UserProfile`
 - 📋 `LocalAppData`/`ProgFi`/`ProgFi32` now use `EnvGet()`

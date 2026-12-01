@@ -619,6 +619,72 @@ export async function filterSelectionByDisabled(removeDisabled: boolean = true):
 }
 
 /**
+ * selects every clip under the playhead on all tracks (video and audio), ignoring track targeting.
+ * Like "Select Clip at Playhead", but not limited to targeted tracks.
+ * @param {string} [restoreTicks] if given, the playhead is moved back to this tick position right after selecting. Not awaited, since Premiere's seek is slow (~200ms) and nothing depends on it
+ * @param {boolean} [includeVideo] include video tracks (default true)
+ * @param {boolean} [includeAudio] include audio tracks (default true)
+ * @param {boolean} [skipLocked] skip clips on locked tracks (default false). Requires Premiere 27.1.0+, ignored otherwise
+ * @returns {boolean} true if a selection was set, false if there was nothing under the playhead
+ */
+export async function selectAllClipsAtPlayhead(
+    restoreTicks: string = "",
+    includeVideo: boolean = true,
+    includeAudio: boolean = true,
+    skipLocked: boolean = false
+): Promise<boolean> {
+    const sequence = await common.getActiveSequence();
+    if (!sequence) return false;
+
+    const [playerPosition, videoTrackCount, audioTrackCount] = await Promise.all([
+        sequence.getPlayerPosition(),
+        includeVideo ? sequence.getVideoTrackCount() : 0,
+        includeAudio ? sequence.getAudioTrackCount() : 0,
+    ]);
+
+    const [videoHits, audioHits] = await Promise.all([
+        videoTrackCount > 0 ? helpers.gatherClipsAtTime(sequence, videoTrackCount, playerPosition, true) : [],
+        audioTrackCount > 0 ? helpers.gatherClipsAtTime(sequence, audioTrackCount, playerPosition, false) : [],
+    ]);
+
+    let hits = [...videoHits, ...audioHits];
+
+    if (skipLocked && await helpers.isPremVerAtLeast("27.1.0")) {
+        const lockedVideo = new Set<number>();
+        const lockedAudio = new Set<number>();
+        await Promise.all([
+            ...Array.from({ length: videoTrackCount }, async (_, i) => {
+                if ((await sequence.getVideoTrack(i))?.locked) lockedVideo.add(i);
+            }),
+            ...Array.from({ length: audioTrackCount }, async (_, i) => {
+                if ((await sequence.getAudioTrack(i))?.locked) lockedAudio.add(i);
+            }),
+        ]);
+        hits = [
+            ...videoHits.filter((h) => !lockedVideo.has(h.trackIndex)),
+            ...audioHits.filter((h) => !lockedAudio.has(h.trackIndex)),
+        ];
+    }
+
+    let ok = false;
+    if (hits.length > 0) {
+        await sequence.clearSelection();
+        await ppro.TrackItemSelection.createEmptySelection((newSelection) => {
+            for (const hit of hits) {
+                newSelection.addItem(hit.item, true);
+            }
+            ok = sequence.setSelection(newSelection);
+        });
+    }
+
+    // deliberately not awaited so the caller isn't held up by Premiere's slow seek
+    if (restoreTicks) {
+        Promise.resolve(sequence.setPlayerPosition(ppro.TickTime.createWithTicks(restoreTicks))).catch(() => { });
+    }
+    return ok;
+}
+
+/**
  * setup premiere bin structure, optionally seeding "_Assets/01_Other" with standard assets
  * (adjustment layers, mattes, blank audio, etc.) copied out of a template project.
  *
