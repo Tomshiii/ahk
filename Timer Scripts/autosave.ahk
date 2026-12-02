@@ -1,8 +1,8 @@
 /************************************************************************
  * @description a script to handle autosaving Premiere Pro & After Effects without requiring user interaction
  * @author tomshi
- * @date 2026/11/19
- * @version 2.3.9
+ * @date 2026/12/02
+ * @version 2.3.10
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -648,11 +648,8 @@ class adobeAutoSave extends count {
         }
 
         ;// getting window title/information
-        this.premWindow := WinGet.PremName()
-        checkType := (Type(this.premWindow) != "Object")
-        checkTitle := isObjHasProp(this.premWindow, "winTitle", false) && isObjHasProp(this.premWindow, "titleCheck", -1) && isObjHasProp(this.premWindow, "saveCheck", -1)
-        checkCanSave := isObjHasProp(this.premWindow, "titleCheck", true)
-        if !this.premWindow || checkType || !checkTitle || checkCanSave {
+        this.premWindow := prem.existsAndActive()
+        if !this.premWindow {
             errorLog(UnsetError("autosave.ahk was unable to determine the title of the Premiere Pro window"), "The user may not have the correct year set within the settings", 1)
             return
         }
@@ -777,11 +774,8 @@ class adobeAutoSave extends count {
         }
 
         ;// getting window title/information
-        this.aeWindow := WinGet.AEName()
-        checkType := (Type(this.aeWindow) != "Object")
-        checkTitle := isObjHasProp(this.aeWindow, "winTitle", false) && isObjHasProp(this.aeWindow, "titleCheck", -1) && isObjHasProp(this.aeWindow, "saveCheck", -1)
-        checkCanSave := isObjHasProp(this.aeWindow, "titleCheck", true)
-        if !this.aeWindow || checkType || !checkTitle || checkCanSave  {
+        this.aeWindow := ae.existsAndActive()
+        if !this.aeWindow {
             errorLog(UnsetError("autosave.ahk was unable to determine the title of the After Effects window"), "The user may not have the correct year set within the settings", 1)
             return
         }

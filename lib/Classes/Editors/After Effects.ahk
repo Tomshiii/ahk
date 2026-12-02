@@ -3,8 +3,8 @@
  * Functions are not guaranteed to work correctly on previous versions of AE. Please see the version number below to know which version of AE I am currently using for testing.
  * @aeVer 27.0
  * @author tomshi
- * @date 2026/12/01
- * @version 1.7.3
+ * @date 2026/12/02
+ * @version 1.7.4
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -1179,6 +1179,61 @@ class AE extends AdobeRemoteUXP {
                 return (SubStr(p, -4, 4) = ".jsx") ? SubStr(p, 1, StrLen(p)-4) : p
             default: return panelName
         }
+    }
+
+    /**
+     * Check for a window containing a class used by windows to denote that a file select/dir select GUI is open (ie. a save window)
+     * @returns {Boolean} true if the window **doesn't** exist or false if it does
+     */
+    static __checkDialogueClass() {
+        if WinExist("ahk_class #32770 ahk_exe AfterFX.exe") || WinExist("ahk_class #32770 ahk_exe AfterFX (Beta).exe") {
+            return false
+        }
+        return true
+    }
+
+    /**
+     * Determines if a window exists that may indicate AE is busy. ie; "Save Project", "Save As", etc
+     * @returns {Boolean}
+     */
+    static __busyWindows() {
+        busyWins := ["Save Project", "Save As", "Import File", "Import Multiple Files", "Import Adobe Premiere Project", "Select A Vanishing Point Exchange (.vpe) to Import", "New Placeholder", "Solid Settings", "Composition Settings", "Keyboard Shortcuts", "Preferences"]
+        for v in busyWins {
+            if WinExist(v A_Space this.winTitle)
+                return true
+        }
+        return false
+    }
+
+    /**
+     * Determines if After Effects exists and a Project is open. Can optionally require After Effects to be the active window
+     * @param {Array} [additionalIgnore=[]] An of winTitle's to exist to also check if they exists. `mustBeActive` must be set to `true` for this parameter to do anything
+     * @param {Boolean} [mustBeActive=false] Determines if After Effects must be active to return a `true` value. Defaults to `false`
+     * @returns {Boolean}
+     */
+    static existsAndActive(additionalIgnore := [], mustBeActive := false) {
+        ;// checking for save dialogue box
+        dialogueClass := this.__checkDialogueClass()
+        busyWindows   := this.__busyWindows()
+        if !dialogueClass || busyWindows
+            return false
+
+        ;// getting window title/information
+        aeActive := WinActive(this.winTitle)
+        if aeActive && mustBeActive {
+            for v in additionalIgnore {
+                if WinExist(v)
+                    return false
+            }
+        }
+        aeWindow     := WinGet.AEName()
+        checkType    := (Type(aeWindow) != "Object")
+        checkTitle   := isObjHasProp(aeWindow, "winTitle", false) && isObjHasProp(aeWindow, "titleCheck", null) && isObjHasProp(aeWindow, "saveCheck", null)
+        if (mustBeActive && !aeActive) || !aeWindow || checkType || !checkTitle {
+            errorLog(UnsetError("Unable to determine the title of the After Effects window"), "The user may not have the correct year set within the settings", 1)
+            return false
+        }
+        return aeWindow
     }
 
     __Delete() {

@@ -4,8 +4,8 @@
  * Functions are not guaranteed to work correctly on previous versions of Premiere. I make an effort to backport as much as I can, but as I only use one version of premiere I am unlikely to catch little niche issues. Please see the version number below to know which version of Premiere I am currently using for testing.
  * @premVer 27.0
  * @author tomshi
- * @date 2026/12/01
- * @version 2.7.13
+ * @date 2026/12/02
+ * @version 2.7.14
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -435,15 +435,12 @@ class Prem extends AdobeRemoteUXP {
 
         iconConnected := ptf.Icons "\determineUIA icons\" which ".ico"
         iconDisonnected := ptf.Icons "\determineUIA icons\" which "_err.ico"
-        premTitle := WinGet.PremName()
-        checkType := (Type(premTitle) != "Object")
-        checkTitle := isObjHasProp(premTitle, "winTitle", false) && isObjHasProp(premTitle, "titleCheck", -1) && isObjHasProp(premTitle, "saveCheck", -1)
-        if !premTitle || checkType || !checkTitle {
+        if !activeExists := this.existsAndActive() {
             __stateReset(which)
             return
         }
 
-        if this.setShinsIMG(premTitle.winTitle) = false {
+        if this.setShinsIMG(activeExists.winTitle) = false {
             __stateReset(which)
             return
         }
@@ -795,7 +792,7 @@ class Prem extends AdobeRemoteUXP {
      * @returns {Boolean}
      */
     static __busyWindows() {
-        busyWins := ["Render and Replace Progress", "Encoding", "Save Project", "Tracking..."]
+        busyWins := ["Render and Replace Progress", "Encoding", "Save Project", "Tracking...", "Import", "Project Settings", "Keyboard Shortcuts", "Preferences", "Sequence Settings"]
         for v in busyWins {
             if WinExist(v A_Space this.winTitle)
                 return true
@@ -1004,10 +1001,7 @@ class Prem extends AdobeRemoteUXP {
      */
     static setShinsIMG(title?) {
         if !IsSet(title) {
-            getTitle := WinGet.PremName()
-            checkType := (Type(getTitle) != "Object")
-            checkTitle := isObjHasProp(getTitle, "winTitle", false) && isObjHasProp(getTitle, "titleCheck", null) && isObjHasProp(getTitle, "saveCheck", null)
-            if !getTitle || checkType || !checkTitle {
+            if !getTitle := this.existsAndActive() {
                 return false
             }
             title := getTitle.wintitle
@@ -2479,7 +2473,6 @@ class Prem extends AdobeRemoteUXP {
             }
         }
         title := WinGet.PremName()
-        CaretGetPos(&carx, &carY)
         if WinGet.Title() != title.winTitle || CaretGetPos(&carx, &carY) {
             __sendOrig()
             return
@@ -5281,6 +5274,37 @@ $!WheelDown::
     }
 
     /**
+     * Determines if Premiere exists and a Project is open. Can optionally require Premiere to be the active window
+     * @param {Array} [additionalIgnore=[]] An of winTitle's to exist to also check if they exists. `mustBeActive` must be set to `true` for this parameter to do anything
+     * @param {Boolean} [mustBeActive=false] Determines if Premiere must be active to return a `true` value. Defaults to `false`
+     * @returns {Boolean}
+     */
+    static existsAndActive(additionalIgnore := [], mustBeActive := false) {
+        ;// checking for save dialogue box
+        dialogueClass := this.__checkDialogueClass()
+        busyWindows   := this.__busyWindows()
+        if !dialogueClass || busyWindows
+            return false
+
+        ;// getting window title/information
+        premActive := WinActive(this.winTitle)
+        if premActive && mustBeActive {
+            for v in additionalIgnore {
+                if WinExist(v)
+                    return false
+            }
+        }
+        premWindow   := WinGet.PremName()
+        checkType    := (Type(premWindow) != "Object")
+        checkTitle   := isObjHasProp(premWindow, "winTitle", false) && isObjHasProp(premWindow, "titleCheck", null) && isObjHasProp(premWindow, "saveCheck", null)
+        if (mustBeActive && !premActive) || !premWindow || checkType || !checkTitle {
+            errorLog(UnsetError("Unable to determine the title of the Premiere Pro window"), "The user may not have the correct year set within the settings", 1)
+            return false
+        }
+        return premWindow
+    }
+
+    /**
      * Moves the playhead to the cursors position, then selects all clips at that position regardless of track targeting.
      * @param {Boolean} [incAudio=true] whether to include audio tracks in your selection
      * @param {Boolean} [incVideo=true] whether to include video tracks in your selection
@@ -5293,15 +5317,11 @@ $!WheelDown::
         blocker := block_ext()
         blocker.On()
 
-        premActive    := WinActive(this.winTitle) && !WinExist("ahk_class PLUGPLUG_UI_NATIVE_WINDOW_CLASS_NAME")
-        premTitle     := WinGet.PremName()
-        checkType     := (Type(premTitle) != "Object")
-        checkTitle    := isObjHasProp(premTitle, "winTitle", false) && isObjHasProp(premTitle, "titleCheck", -1)
-        dialogueClass := this.__checkDialogueClass()
+        activeExists := this.existsAndActive(["ahk_class PLUGPLUG_UI_NATIVE_WINDOW_CLASS_NAME"], true)
         coord.s()
         origMouse   := obj.MousePos()
         checkCoords := this.__checkCoords(origMouse)
-        if !premActive || (premActive && CaretGetPos(&x, &y)) || (premActive && !checkCoords) || (!premTitle || checkType || !checkTitle) || !dialogueClass {
+        if !activeExists || (activeExists && CaretGetPos(&x, &y)) || (activeExists && !checkCoords) {
             SendInput("{" ogKeys[ogKeys.length] "}")
             blocker.Off()
             errorLog(Error("cursor isn't within the timeline", -1))
@@ -5334,7 +5354,7 @@ $!WheelDown::
                 errorLog(TimeoutError("Waiting for the playhead to move failed"))
                 return
             }
-            pix := this.__getPixelRegion(this.playhead, currentMousePos.x-1, currentMousePos.y, currentMousePos.x+1, currentMousePos.y,, premTitle.wintitle)
+            pix := this.__getPixelRegion(this.playhead, currentMousePos.x-1, currentMousePos.y, currentMousePos.x+1, currentMousePos.y,, activeExists.wintitle)
             if pix.found = true
                 break
             continue

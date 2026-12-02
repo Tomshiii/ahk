@@ -1,9 +1,10 @@
 # <> Release 2.21.x - 
 
 ## Functions
+- ✏️ Added `ae.xY()`; `existsAndActive()`, `__checkDialogueClass()`, `__busyWindows()`
 
 ### 📝 `prem {`
-- ✏️ Added `selectAllClipsAtCursor()`
+- ✏️ Added `selectAllClipsAtCursor()`, `existsAndActive()`
 - ✅ Fixed `__focusTimeline()` not using UIA when it was supposed to
 - ✅ Fixed `getTimeline()` setting the `timelineYValue` a few pixels off
 

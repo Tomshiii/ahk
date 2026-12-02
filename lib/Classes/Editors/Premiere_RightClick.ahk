@@ -1,9 +1,9 @@
 /************************************************************************
  * @description move the Premiere Pro playhead to the cursor
- * @premVer 26.5.2
+ * @premVer 27.0
  * @author tomshi, taranVH
- * @date 2026/11/26
- * @version 2.5.12
+ * @date 2026/12/02
+ * @version 2.5.13
  ***********************************************************************/
 ; { \\ #Includes
 #Include "%A_Appdata%\tomshi\lib"
@@ -367,9 +367,7 @@ class rbuttonPrem {
 			this.__stopHook()
 			return
 		}
-		checkType := (Type(getTitle) != "Object")
-		checkTitle := isObjHasProp(getTitle, "winTitle", false) && isObjHasProp(getTitle, "titleCheck", -1) && isObjHasProp(getTitle, "saveCheck", -1)
-		if !getTitle || checkType || !checkTitle {
+		if !getTitle := prem.existsAndActive() {
 			SendInput(this.sendHotkey)
 			errorLog(TargetError("Failed to determine Premiere's title"))
 			this.__stopHook()
