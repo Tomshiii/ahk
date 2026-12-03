@@ -5,7 +5,7 @@
  * @premVer 27.0
  * @author tomshi
  * @date 2026/12/02
- * @version 2.7.14
+ * @version 2.8.0
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -30,6 +30,7 @@
 #Include Classes\Editors\Premiere_UIA.ahk
 #Include Classes\Editors\Premiere_TimelineColours.ahk
 #Include Classes\Editors\AdobeRemoteUXP.ahk
+#Include Classes\Editors\AdobeDict.ahk
 #Include Classes\winExt.ahk
 #Include Classes\notifyExt.ahk
 #Include Classes\null.ahk
@@ -91,6 +92,7 @@ class Prem extends AdobeRemoteUXP {
         }
 
         this.__setUI()
+        this.setCommonDict()
         if A_ScriptName != "Core Functionality.ahk" && winExt.ExistRegex("Core Functionality.ahk",,,, true) && !this.__ignoreWinExist() {
             try {
                 activeObj := CLSID_Objs.load("prem")
@@ -118,10 +120,10 @@ class Prem extends AdobeRemoteUXP {
             }
 
             ;// toggle multicam when audio effect windows become active
-            if !WinEvent.IsRegistered("Show", "Clip Fx Editor " this.exeTitle)
-                WinEvent.Show((*) => (this.__disableMulticamOnAudioEffect("disable", "Clip Fx Editor " this.exeTitle)), "Clip Fx Editor " this.exeTitle)
-            if !WinEvent.IsRegistered("Close", "Clip Fx Editor " this.exeTitle)
-                WinEvent.Close((*) => (this.__disableMulticamOnAudioEffect("enable", "Clip Fx Editor " this.exeTitle)), "Clip Fx Editor " this.exeTitle)
+            if !WinEvent.IsRegistered("Show", this.windowLocale_clipFXTitle A_Space this.exeTitle)
+                WinEvent.Show((*) => (this.__disableMulticamOnAudioEffect("disable", this.windowLocale_clipFXTitle A_Space this.exeTitle)), this.windowLocale_clipFXTitle A_Space this.exeTitle)
+            if !WinEvent.IsRegistered("Close", this.windowLocale_clipFXTitle A_Space this.exeTitle)
+                WinEvent.Close((*) => (this.__disableMulticamOnAudioEffect("enable", this.windowLocale_clipFXTitle A_Space this.exeTitle)), this.windowLocale_clipFXTitle A_Space this.exeTitle)
         }
     }
 
@@ -183,7 +185,7 @@ class Prem extends AdobeRemoteUXP {
                     CLSID_Objs.writeProp("prem", "__localeWarn", true)
                 else
                     this.__localeWarn := true
-                notifyExt.showIfNotExist('localeNotUS', '⚠️ Locale Mismatch ⚠️', 'This repo uses hard coded UIA values that are generally expected to be in US English. If your system is in another Locale, these UIA values may be different and you may encounter issues.',,,, 'pos=CT dur=10 tali=Center mali=Center bc=0x6A0000 bdr=Red show=Fade@250 hide=Fade@250 maxW=400')
+                notifyExt.showIfNotExist('localeNotUS', '⚠️ Locale Mismatch ⚠️', 'This repo uses mostly hard coded UIA values that are generally expected to be in US English. If your system is in another Locale, these UIA values may be different and you may encounter issues.',,,, 'pos=CT dur=10 tali=Center mali=Center bc=0x6A0000 bdr=Red show=Fade@250 hide=Fade@250 maxW=400')
             }
         }
     }
@@ -226,6 +228,67 @@ class Prem extends AdobeRemoteUXP {
         }
         return true
     }
+
+    /**
+     * Sets values for common strings that are required to be localised
+     */
+    static setCommonDict() {
+        vars := {
+            ;// panels
+            panelsLocale_timeline: {location: "$$$/Premiere/Handlers/Timeline/TimelineWindow", file: "zdictionary_PPRO_{locale}.dat", default: "Timeline"},
+
+            ;// homeTab
+            tabsLocale_Edit: {location: "$$$/Premiere/Handlers/Tools/UnifiedHeader/EditMode", file: "zdictionary_PPRO_{locale}.dat", default: "Edit"},
+
+            ;// menus
+            menusLocale_Sequence:        {location: "$$$/Premiere/Menu/MainMenu/Sequence",                                    file: "zdictionary_PPRO_{locale}.dat", default: "Sequence",         stripAccel: true},
+            menusLocale_Window:          {location: "$$$/Premiere/Menu/MainMenu/Window",                                      file: "zdictionary_PPRO_{locale}.dat", default: "Window",           stripAccel: true},
+            menusLocale_UXP_Plugins:     {location: "$$$/Premiere/Menu/MainMenu/Window/UXPPlugins",                           file: "zdictionary_PPRO_{locale}.dat", default: "UXP Plugins",      stripAccel: true},
+            menusLocale_Edit:            {location: "$$$/Premiere/Menu/MainMenu/Edit",                                        file: "zdictionary_PPRO_{locale}.dat", default: "Edit",             stripAccel: true},
+            menusLocale_Copy:            {location: "$$$/Premiere/Menu/MainMenu/Edit/Copy",                                   file: "zdictionary_PPRO_{locale}.dat", default: "Copy",             stripAccel: true},
+            menusLocale_RippleDel:       {location: "$$$/Premiere/Menu/MainMenu/Edit/RippleDelete",                           file: "zdictionary_PPRO_{locale}.dat", default: "Ripple Delete",    stripAccel: true},
+            menusLocale_RenderInOut:     {location: "$$$/Premiere/Menu/MainMenu/Sequence/RenderInToOut",                      file: "zdictionary_PPRO_{locale}.dat", default: "Render In to Out", stripAccel: true},
+            menusLocale_ApplySelection:  {location: "$$$/Premiere/Menu/MainMenu/Sequence/ApplyDefaultTransitionstoSelection", file: "zdictionary_PPRO_{locale}.dat", default: "Apply Default Transitions to Selection", stripAccel: true},
+
+            ;// buttons;
+            buttLocale_PlayStop:     {location: "$$$/Premiere/Handlers/Monitor/PlayStopToggle",                          file: "zdictionary_PPRO_{locale}.dat", default: "Play-Stop Toggle"},
+            buttLocale_SelectMulti:  {location: "$$$/Premiere/Handlers/Monitor/PageToolTip",                             file: "zdictionary_PPRO_{locale}.dat", default: "Select Multicam Page"},
+            buttLocale_DirectManip:  {location: "$$$/Premiere/Handlers/Monitor/ProgramMonitor/ToggleDirectManipulation", file: "zdictionary_PPRO_{locale}.dat", default: "Toggle direct manipulation"},
+            buttLocale_ResetEffect:  {location: "$$$/Premiere/Handlers/EffectControls/ResetEffect",                      file: "zdictionary_PPRO_{locale}.dat", default: "Reset Effect"},
+            buttLocale_OK:           {location: "$$$/Premiere/Libraries/Dialogs/OK",                                     file: "zdictionary_PPRO_{locale}.dat", default: "OK"},
+            buttLocale_SoloTrack:    {location: "$$$/Premiere/Handlers/Timeline/SoloTrack",                              file: "zdictionary_PPRO_{locale}.dat", default: "Solo Track"},
+            buttLocale_MuteTrack:    {location: "$$$/Premiere/Handlers/Timeline/MuteTrack",                              file: "zdictionary_PPRO_{locale}.dat", default: "Mute Track"},
+            buttLocale_ToggleSync:   {location: "$$$/Premiere/Handlers/Timeline/ToggleSyncLock",                         file: "zdictionary_PPRO_{locale}.dat", default: "Toggle Sync Lock"},
+            buttLocale_ToggleTrack:  {location: "$$$/Premiere/Handlers/Timeline/ToggleTrackLock",                        file: "zdictionary_PPRO_{locale}.dat", default: "Toggle Track Lock"},
+            buttLocale_ToggleOutput: {location: "$$$/Premiere/Handlers/Timeline/ToggleTrackOutputTooltip",               file: "zdictionary_PPRO_{locale}.dat", default: "Toggle Track Output"},
+
+            ;// Window
+            windowLocale_RndrReplace:  {location: "$$$/Premiere/DLG/RenderAndReplaceDialog/DialogTitle",       file: "zdictionary_PPRO_{locale}.dat", default: "Render and Replace"},
+            windowLocale_SaveProj:     {location: "$$$/Premiere/FrontEnd/SaveProject",                         file: "zdictionary_PPRO_{locale}.dat", default: "Save Project"},
+            windowLocale_AudioGain:    {location: "$$$/Premiere/DLG/ClipGainDialog/kResDLGClipGainTitle",      file: "zdictionary_PPRO_{locale}.dat", default: "Audio Gain"},
+            windowLocale_ModifyClip:   {location: "$$$/Premiere/DLG/ModifyClipDialog/DialogTitle",             file: "zdictionary_PPRO_{locale}.dat", default: "Modify Clip"},
+            windowLocale_clipFXTitle:  {location: "$$$/Premiere/HSL/AudioFilterWindow/ClipEffectWindowTitle",  file: "zdictionary_PPRO_{locale}.dat", default: "Clip Fx Editor"},
+            windowLocale_trackFXTitle: {location: "$$$/Premiere/HSL/AudioFilterWindow/TrackEffectWindowTitle", file: "zdictionary_PPRO_{locale}.dat", default: "Track Fx Editor"}
+        }
+
+        ;// reuse the values Core Functionality already resolved, otherwise look them up here
+        fromCore := ""
+        if A_ScriptName != "Core Functionality.ahk" && winExt.ExistRegex("Core Functionality.ahk",,,, true) {
+            names := []
+            for name in vars.OwnProps()
+                names.Push(name)
+            try fromCore := CLSID_Objs.loadProp("prem", names)
+        }
+
+        for name, v in vars.OwnProps() {
+            val := ""
+            if IsObject(fromCore)
+                try val := fromCore[name]
+            this.%name% := (val != "") ? val : premDict.loc(v.location, v.file, v.default, v.HasOwnProp("stripAccel") && v.stripAccel)
+        }
+
+    }
+    static premDict_Locale := ""
 
     static minVer := "26.2"
     static KSA {
@@ -364,8 +427,8 @@ class Prem extends AdobeRemoteUXP {
         if this.__autoSaveActive()
             return true
 
-        if WinExist("Save Project " this.winTitle) {
-            v := UIA.ElementFromWindow("Save Project " this.winTitle,, false)
+        if WinExist(this.windowLocale_SaveProj A_Space this.winTitle) {
+            v := UIA.ElementFromWindow(this.windowLocale_SaveProj A_Space this.winTitle,, false)
             if !v.CanResize ;// project actually saving
                 return true
         }
@@ -539,7 +602,7 @@ class Prem extends AdobeRemoteUXP {
                     }
                     if !this.__%which%Open {
                         n := WinGet.PremName()
-                        try MenuSelect(n.winTitle,, "Window", "UXP Plugins", "PremiereRemote")
+                        try MenuSelect(n.winTitle,, this.menusLocale_Window, this.menusLocale_UXP_Plugins, "PremiereRemote")
                         return
                     }
                     try Run(ptf.Backups "\Adobe Backups\Premiere\PremiereRemote\uxp\replaceAndReset.ahk " isCCX)
@@ -792,7 +855,17 @@ class Prem extends AdobeRemoteUXP {
      * @returns {Boolean}
      */
     static __busyWindows() {
-        busyWins := ["Render and Replace Progress", "Encoding", "Save Project", "Tracking...", "Import", "Project Settings", "Keyboard Shortcuts", "Preferences", "Sequence Settings"]
+        projSettings := premDict.loc("$$$/Premiere/Menu/MainMenu/Project/ProjectSettings", "zdictionary_PPRO_{locale}.dat", "Project Settings", true)
+        import       := premDict.loc("$$$/Premiere/FrontEnd/Import", "zdictionary_PPRO_{locale}.dat", "Import")
+        tracking     := premDict.loc("$$$/Premiere/DLG/TrackingProgressDialog/Title", "zdictionary_PPRO_{locale}.dat", "Tracking...")
+        encoding     := premDict.loc("$$$/CSReview/EncodingTitle", "zdictionary_PPRO_{locale}.dat", "Encoding")
+        rndRplc      := premDict.loc("$$$/Premiere/Libraries/Dialogs/RenderAndReplaceProgress", "zdictionary_PPRO_{locale}.dat", "Render and Replace Progress")
+        kbdSct       := premDict.loc("$$$/dvaeve/ksv/kResDLGShortcutsDlgTitle", "zdictionary_PPRO_{locale}.dat", "Keyboard Shortcuts")
+        pref         := premDict.loc("$$$/Premiere/Menu/MainMenu/PremierePro/Preferences", "zdictionary_PPRO_{locale}.dat", "Preferences")
+        seqSet       := premDict.loc("$$$/Premiere/DLG/SequenceSettingsDialog/kResDLGSequenceSettingsDialogTitle", "zdictionary_PPRO_{locale}.dat", "Sequence Settings")
+        openProj     := premDict.loc("$$$/Frontend/Application/OpenProject", , "zdictionary_PPRO_{locale}.dat", "Open Project")
+
+        busyWins := [rndRplc, encoding, this.windowLocale_SaveProj, tracking, import, projSettings, kbdSct, pref, seqSet, openProj]
         for v in busyWins {
             if WinExist(v A_Space this.winTitle)
                 return true
@@ -926,7 +999,7 @@ class Prem extends AdobeRemoteUXP {
         }
         if !tab := premUIA_Values.getLivePanel("homeTab", uiaObj?)
             return null
-        try editEl := tab.FindElement({Type: 50020, Name: "Edit"})
+        try editEl := tab.FindElement({Type: 50020, Name: this.tabsLocale_Edit})
         catch {
             return null
         }
@@ -954,7 +1027,7 @@ class Prem extends AdobeRemoteUXP {
         coord.s()
         if !progMon := premUIA_Values.getLivePanel("programMonitor", UIAObj?)
             return null
-        try button := progMon.FindElement({Type:50000, Name:"Play-Stop Toggle", matchmode:"Substring"})
+        try button := progMon.FindElement({Type:50000, Name:this.buttLocale_PlayStop, matchmode:"Substring"})
         catch {
             errorLog(TargetError("Play/Stop button could not be found", -1))
             return null
@@ -988,7 +1061,7 @@ class Prem extends AdobeRemoteUXP {
         }
         if !progMon := premUIA_Values.getLivePanel("programMonitor", UIAObj?)
             return null
-        try progMon.FindElement({Type:50003, Name:"Select Multicam Page"})
+        try progMon.FindElement({Type:50003, Name:this.buttLocale_SelectMulti})
         catch {
             return false
         }
@@ -1070,8 +1143,8 @@ class Prem extends AdobeRemoteUXP {
             timeout.close := (timeout.HasOwnProp("close")) ? timeout.close : 30
         }
         ;// the below windows will halt or delay the save process if they exist
-        waitSave := "(?:Clip Fx Editor - RX 11) " this.winTitle
-        haltSave := "(?:Save Project) " this.winTitle
+        waitSave := "(?:" this.windowLocale_clipFXTitle " - RX 11) " this.winTitle
+        haltSave := "(?:" this.windowLocale_SaveProj ") " this.winTitle
         if winExt.ExistRegex(haltSave)
             return "busy"
         if winExt.ExistRegex(waitSave) && !winExt.WaitCloseRegex(waitSave,, 10)
@@ -1113,7 +1186,7 @@ class Prem extends AdobeRemoteUXP {
         }
 
         ;// save
-        saveTitle := "Save Project " this.exeTitle
+        saveTitle := this.windowLocale_SaveProj A_Space this.exeTitle
         state     := {hasAppeared: false, hasClosed: false}
         blocker   := block_ext()
         unblock   := (*) => blocker.Off() ;// single function object so SetTimer can reset the same timer
@@ -1179,7 +1252,7 @@ class Prem extends AdobeRemoteUXP {
      * @returns {Boolean|String} returns boolean or `"active"` if timeline was the active window
      */
     static saveAndFocusTimeline() {
-        haltSave := "(?:Save Project) " this.winTitle
+        haltSave := "(?:" this.windowLocale_SaveProj ") " this.winTitle
         if !uiaVals := premUIA_Values.initialise()
             return false
         if !this.__setTimelineValues(false) {
@@ -1300,7 +1373,7 @@ class Prem extends AdobeRemoteUXP {
         }
         try {
             ;// for whatever reason trying to use `.Invoke()` on the element doesn't work. Neither do any of the other UIA functions
-            dirMan := progNN.FindElement({Type:"Button", Name:"Toggle direct manipulation"})
+            dirMan := progNN.FindElement({Type:"Button", Name:this.buttLocale_DirectManip})
             if dirMan.Value = "Not Selected"
                 return
             if !WinActive(this.winTitle) || !this.__checkDialogueClass() || this.__busyWindows()
@@ -1637,7 +1710,7 @@ class Prem extends AdobeRemoteUXP {
             return
         }
         try {
-            reset := effCtrlNN.FindElement({Type:50000, Name:"Reset Effect"}).Invoke()
+            reset := effCtrlNN.FindElement({Type:50000, Name:this.buttLocale_ResetEffect}).Invoke()
         }
         if timelineAct {
             sleep 50
@@ -1765,7 +1838,7 @@ class Prem extends AdobeRemoteUXP {
         }
         keys.allWait()
         Critical
-        gainTitle := "Audio Gain"
+        gainTitle := this.windowLocale_AudioGain
         if !check := winget.Title()
             return null
         blocker := block_ext()
@@ -1776,8 +1849,13 @@ class Prem extends AdobeRemoteUXP {
          * uses UIA to set the desired value to the desired option
          */
         __setGainValUIA(amount, opt, gainTitle) {
-            gainTitle := "Audio Gain"
-            radios := Mip("set", "Set Gain to:", "adjust", "Adjust Gain by:", "maxPeak", "Normalize Max Peak to:", "allPeak", "Normalize All Peaks to:")
+            gainTitle := this.windowLocale_AudioGain
+            radios := Mip(
+                "set",     premDict.loc("$$$/Premiere/DLG/ClipGainDialog/kResDLGSetGainRadioLabel", "zdictionary_PPRO_{locale}.dat", "Set Gain to:"),
+                "adjust",  premDict.loc("$$$/Premiere/DLG/ClipGainDialog/kResDLGAdjustGainRadioLabel", "zdictionary_PPRO_{locale}.dat", "Adjust Gain by:"),
+                "maxPeak", premDict.loc("$$$/Premiere/DLG/ClipGainDialog/kResDLGNormalizeMaxPeakRadioLabel", "zdictionary_PPRO_{locale}.dat", "Normalize Max Peak to:"),
+                "allPeak", premDict.loc("$$$/Premiere/DLG/ClipGainDialog/kResDLGNormalizeAllPeaksRadioLabel", "zdictionary_PPRO_{locale}.dat", "Normalize All Peaks to:"))
+
             edits := Mip("set", "setGainHotNumber", "adjust", "adjustGainHotNumber", "maxPeak", "normalizeMaxHotNumber", "allPeak", "normalizeAllHotNumber")
             if !WinWait(gainTitle,, 5) {
                 errorLog(TargetError("Failed to wait for the gain window", -1))
@@ -1797,7 +1875,7 @@ class Prem extends AdobeRemoteUXP {
                 findText := gainWin.FindElement({Type:50004, Name:"OS_EditText"})
                 findVal := findText.FindElement({Type:50004, Name: edits[opt]})
                 findVal.value := amount
-                gainWin.FindElement({Type:50000, Name:"OK"}).Invoke()
+                gainWin.FindElement({Type:50000, Name:this.buttLocale_OK}).Invoke()
             } catch {
                 errorLog(MethodError("Failed to set gain using UIA", -1))
                 return false
@@ -1820,7 +1898,7 @@ class Prem extends AdobeRemoteUXP {
         this.__focusTimeline()
         sleep 100
         SendInput(KSA.prem.gainAdjust)
-        if !WinWait("Audio Gain",, 3) {
+        if !WinWait(this.windowLocale_AudioGain,, 3) {
             errorLog(TimeoutError("Waiting for gain window timed out"),, true)
             blocker.Off()
             return false
@@ -1856,7 +1934,7 @@ class Prem extends AdobeRemoteUXP {
         currTimelineStatus := this.timelineFocusStatus()
         if currTimelineStatus == null
             return
-        gainTitle := "Audio Gain"
+        gainTitle := this.windowLocale_AudioGain
 
         ;// because getting the UIA element of the active window is slow, we need to start an initial inputhook here for the sole purpose
         ;// of check whether * is pressed, otherwise it may end up missed while waiting
@@ -2180,7 +2258,7 @@ class Prem extends AdobeRemoteUXP {
 
                 try {
                     ;// if we never changed the tool there is nothing to restore (and nothing to send into premiere)
-                    if toolChanged && origTool != "Hand Tool" {
+                    if toolChanged && origTool != premUIA_Values.toolsLocale["Hand Tool"] {
                         ;// premiere was busy at some point: let it chew through the queued tool swap/click/release
                         ;// *before* we ask for the original tool back, otherwise the restore can land first
                         ;// and then get overridden by the late hand tool keypress, leaving you stuck on it
@@ -2369,6 +2447,9 @@ class Prem extends AdobeRemoteUXP {
      * @returns {Boolean | null}
      */
     static selectTool(tool := "selectionTool", selectMethod := "uia", focusTimeline := false) {
+        if selectMethod != "uia"
+            tool := premUIA_Values.englishTool(tool) ; local UIA name -> English; English input passes through unchanged
+
         if selectMethod = "hotkey" {
             try {
                 hot := premUIA_Values.toolsMap[tool].ksa
@@ -2416,6 +2497,7 @@ class Prem extends AdobeRemoteUXP {
      * ```
      */
     static isToolSelected(tool, UIAobj?) {
+        tool := premUIA_Values.toolsMap.Has(tool) ? premUIA_Values.toolsMap[tool].uia : tool ;// "Type Tool" -> "textTool"; keys pass through
         try n := WinGet.PremName()
         if !WinActive(this.winTitle) && !WinActive(this.class) && (IsSet(n) && isObjHasProp(n, 'wintitle', false) && n.wintitle != "") {
             return null
@@ -2429,8 +2511,8 @@ class Prem extends AdobeRemoteUXP {
     /**
      * Uses UIA to return the currently selected tool. This function may fail for some tools as Premiere doesn't distinguish between a few of them.
      * @param {ComObj} [UIAobj=unset] paramater to pass in an already set prem UIA object. If not set `initialise()` will be called
-     * @param {Boolean} [returnAsPremVal] determines whether to return the Premiere formatted string (ie. `Selection Tool`) or the `premUIA_Values` formatted string (ie. `selectionTool`)
-     * @returns {null | false | string} returns `null` when; Premiere window cannot be determined, Premiere window is not active, or UIA object is unable to be set, else returns `false` or the selected tool
+     * @param {Boolean} [returnAsPremVal] determines whether to return the Premiere formatted string in the user's locale (e.g. Selection Tool on en_US) or the `premUIA_Values` formatted string (ie. `selectionTool`)
+     * @returns {null | false | string} returns `null` when; Premiere window cannot be determined, Premiere window is not active, or UIA object is unable to be set, else returns `false` or the selected tool in the user's locale (e.g. Selection Tool on en_US)
      */
     static getSelectedTool(UIAobj?, returnAsPremVal := true) {
         try n := WinGet.PremName()
@@ -2444,11 +2526,12 @@ class Prem extends AdobeRemoteUXP {
             for tool in tools {
                 if tool.value = "Selected" {
                     removeHotkey := RegExReplace(tool.name, "\s\([^)]*\)$")
+                    english := premUIA_Values.englishTool(removeHotkey)   ; still needed for the toolsMap lookup below
                     if returnAsPremVal = true
-                        return removeHotkey
-                    if premUIA_Values.toolsMap.Has(removeHotkey)
-                        return premUIA_Values.toolsMap[removeHotkey].uia
-                    errorLog(MethodError("Selected tool isn't in premUIA_Values.toolsMap: " removeHotkey, -1))
+                        return removeHotkey                               ; user's locale, e.g. "Auswahlwerkzeug"
+                    if premUIA_Values.toolsMap.Has(english)
+                        return premUIA_Values.toolsMap[english].uia
+                    errorLog(MethodError("Selected tool isn't in premUIA_Values.toolsMap: " english " (UIA name: " removeHotkey ")", -1))
                     return false
                 }
             }
@@ -2765,7 +2848,7 @@ class Prem extends AdobeRemoteUXP {
     }
 
     /**
-     * This function handles rendering `Previews` between the current `In`/`Out` point. This function uses `MenuSelect` and as such is hard coded in english
+     * This function handles rendering `Previews` between the current `In`/`Out` point. This function uses `MenuSelect`.
      * @returns {Boolean}
     */
     static renderPreviewsInOut() {
@@ -2775,7 +2858,7 @@ class Prem extends AdobeRemoteUXP {
         if !WinActive(this.winTitle)
             switchTo.Premiere()
         n := WinGet.PremName()
-        try MenuSelect(n.winTitle,, "Sequence", "Render In to Out")
+        try MenuSelect(n.winTitle,, this.menusLocale_Sequence, this.menusLocale_RenderInOut)
         catch {
             return false
         }
@@ -2952,8 +3035,8 @@ class Prem extends AdobeRemoteUXP {
         if !selected || selected == null
             return
         name := WinGet.PremName()
-        MenuSelect(name.winTitle, "", "Edit", "Copy")
-        MenuSelect(name.winTitle, "", "Edit", "Ripple Delete")
+        MenuSelect(name.winTitle, "", this.menusLocale_Edit, this.menusLocale_Copy)
+        MenuSelect(name.winTitle, "", this.menusLocale_Edit, this.menusLocale_RippleDel)
     }
 
     /**
@@ -2979,9 +3062,10 @@ class Prem extends AdobeRemoteUXP {
             this.__focusTimeline()
             return
         }
-		windows := Map(
-			"Clip Fx Editor", true, "Track Fx Editor", true
-		)
+
+		clipFxName   := SubStr(this.windowLocale_clipFXTitle,  1, InStr(this.windowLocale_clipFXTitle,  " -") ? InStr(this.windowLocale_clipFXTitle,  " -") - 1 : StrLen(this.windowLocale_clipFXTitle))
+        trackFxName  := SubStr(this.windowLocale_trackFXTitle, 1, InStr(this.windowLocale_trackFXTitle, " -") ? InStr(this.windowLocale_trackFXTitle, " -") - 1 : StrLen(this.windowLocale_trackFXTitle))
+        windows := Map(clipFxName, true, trackFxName, true)
 		activeWin := WinGet.Title()
 		inList := false
 		for k, v in windows {
@@ -3077,8 +3161,9 @@ class Prem extends AdobeRemoteUXP {
         coord.s()
         offsetValue := 31
         try {
+            settingsLocale := premDict.loc("$$$/Premiere/Handlers/Monitor/Settings", "zdictionary_PPRO_{locale}.dat", "Settings...")
             UI_TEXT_1 := sourceMon.FindElement({Type:50004, Name:"UI_HotText"},, 1)
-            settingsButt := sourceMon.FindElement({Type:50000, Name:"Settings..."})
+            settingsButt := sourceMon.FindElement({Type:50000, Name:settingsLocale})
         } catch {
             errorLog(TargetError("Could not derermine the position of source monitor buttons", -1))
             return false
@@ -3248,7 +3333,7 @@ class Prem extends AdobeRemoteUXP {
     static __retrieveAudLayerIndex(UIAObj?) {
         if !timelineWindow := premUIA_Values.getLivePanel("timelineWindow", UIAObj?, &premUIA)
             return false
-        try timelineUIA := timelineWindow.FindElement({Name:"Timeline", Type:50033})
+        try timelineUIA := timelineWindow.FindElement({Name:this.panelsLocale_timeline, Type:50033})
         catch {
             return false
         }
@@ -3287,7 +3372,7 @@ class Prem extends AdobeRemoteUXP {
         try {
             if !timelineWindow := premUIA_Values.getLivePanel("timelineWindow",, &premUIA)
                 return false
-            timelineUIA := timelineWindow.FindElement({Name:"Timeline", Type:50033})
+            timelineUIA := timelineWindow.FindElement({Name:this.panelsLocale_timeline, Type:50033})
             if !middleIndex := this.__retrieveAudLayerIndex(premUIA)
                 return false
 
@@ -3340,7 +3425,6 @@ class Prem extends AdobeRemoteUXP {
             }
             video.locked := videoArr
             audio.locked := audioArr
-            MsgBox("used obj")
             return {video: video, audio: audio}
         }
 
@@ -3360,7 +3444,7 @@ class Prem extends AdobeRemoteUXP {
         audLayersNotVisible := false
 
         for i, child in layerIndex.children {
-            if child.name = "Toggle Track Lock" {
+            if child.name = this.buttLocale_ToggleTrack {
                 if i < layerIndex.audIndex {
                     vidLayersChecked += 1
                     if child.value = "Selected"
@@ -3381,7 +3465,7 @@ class Prem extends AdobeRemoteUXP {
                     audLayersNotVisible := true
                 break
             }
-            if child.name != "Toggle Track Lock"
+            if child.name != this.buttLocale_ToggleTrack
                 continue
         }
 
@@ -3743,7 +3827,8 @@ $!WheelDown::
         A := Map("aud", aud, "vid", vid)
         currentTrack := 0
         currentMid := 0
-        Names := Map("Toggle Track Lock", "lock", "Toggle Sync Lock", "sync", "Toggle Track Output", "visible", "Mute Track", "mute", "Solo Track", "solo")
+
+        Names := Map(this.buttLocale_ToggleTrack, "lock", this.buttLocale_ToggleSync, "sync", this.buttLocale_toggleOutput, "visible", this.buttLocale_MuteTrack, "mute", this.buttLocale_SoloTrack, "solo")
         currentMap := Map()
         currentLayer := "vid"
 
@@ -3952,7 +4037,6 @@ $!WheelDown::
      * @param {Integer | String} [ignore=false] This parameter will determine if `allExcept - "all"` or `allExcept - true` will ignore any tracks. If provided with an `integer` (1->9), any tracks greater than that value (plus your offset) will be ignored. eg. if `offset` is set to `1` and `ignore` is set to `8` tracks `9` and beyond will be ignored. Alternatively, this parameter can be set to `settings` and then the value store in `settings.ini - toggleEnabled_ignore` will be used instead. This value can be adjusted within `settingsGUI()`
      */
     static toggleEnabled(track := A_ThisHotkey, audOrVid := false, offset := 0, allExcept := false, ignore := false) {
-        start := A_TickCount
         ;// avoid attempting to fire unless main window is active
         getTitle := WinGet.PremName(), actTitle := WinGet.Title()
         if !WinActive(editors.Premiere.winTitle) || !getTitle || actTitle != getTitle.winTitle {
@@ -4333,7 +4417,8 @@ $!WheelDown::
 
         if !timeline := premUIA_Values.getLivePanel("timelineWindow")
             return
-	    tracks := timeline.FindAll({Type: 50000, Name: ((muteOrSolo = "solo") ? "Solo Track" : "Mute Track")})
+
+	    tracks := timeline.FindAll({Type: 50000, Name: ((muteOrSolo = "solo") ? this.buttLocale_SoloTrack : this.buttLocale_MuteTrack)})
         for i, v in tracks {
             if v.state != 8
                 continue
@@ -4347,6 +4432,7 @@ $!WheelDown::
      */
     static soloVideo(soloInverseDisable := "solo") {
         coord.s()
+        buttLocale_ToggleTrack := premDict.loc("$$$/Premiere/Handlers/Timeline/ToggleTrackOutputTooltip", "zdictionary_PPRO_{locale}.dat", "Toggle Track Output")
 
         if soloInverseDisable = "disable" && (this.__checkPremRemoteDir('custom/unhideAllVideoTracks') = true) {
             this.__remoteUXP('custom/unhideAllVideoTracks')
@@ -4385,7 +4471,7 @@ $!WheelDown::
         for i, v in indexObj.Children {
             if i > indexObj.audIndex - 1
                 break
-            if v.type != 50000 || v.name != "Toggle Track Output"
+            if v.type != 50000 || v.name != buttLocale_ToggleTrack
                 continue
             loc := v.location
             ;// compare the button's centre rather than its top edge
@@ -4612,8 +4698,9 @@ $!WheelDown::
 
     /**
      * Sets the `Source`, `Format` & `Preset` combo boxes in the `Render and Replace` window
-     * @param {String} [dropPreset] the preset you wish to select from the `Preset` dropdown list. To use a custom preset, the parameter must begin with `Custom:` (and is case sensitive), else, parameter must be one of the following (and is case sensitive);
+     * @param {String} [dropPreset] the preset you wish to select from the `Preset` dropdown list. To use a custom preset, the parameter must begin with `Custom:` (and is case sensitive), else, parameter must be one of the following (in the user's locale) (and is case sensitive);
      * ```
+     * ;// these are en_US examples
 ;// QuickTime
 "GoPro CineForm RGB 12-bit with alpha at Maximum Bit Depth"
 "GoPro CineForm RGB 12-bit with alpha"
@@ -4631,14 +4718,16 @@ $!WheelDown::
 "Match Source - XDCAM EX"
 "Match Source - XDCAM HD"
      * ```
-     * @param {String} [dropSource="Sequence"] the selection you wish to use in the `Source` dropdown list. Defaults to `Sequence`. Parameter must be one of the following (and is case sensitive);
+     * @param {String} [dropSource="Sequence"] the selection you wish to use in the `Source` dropdown list. Defaults to `Sequence`. Parameter must be one of the following (in the user's locale) (and is case sensitive);
      * ```
+;// en_US
 "Sequence"
 "Individual Clips"
 "Preset"
      * ```
-     * @param {String} [dropFormat="QuickTime"] the selection you wish to use in the `Format` dropdown list. Defaults to `QuickTime`. To use a custom preset, the parameter must begin with `Custom:` (and is case sensitive), else, parameter must be one of the following (and is case sensitive);
+     * @param {String} [dropFormat="QuickTime"] the selection you wish to use in the `Format` dropdown list. Defaults to `QuickTime`. To use a custom preset, the parameter must begin with `Custom:` (and is case sensitive), else, parameter must be one of the following (in the user's locale) (and is case sensitive);
      * ```
+;// en_US
 "DNxHR/DNxHD MXF OP1a"
 "MXF OP1a"
 "QuickTime"
@@ -4648,25 +4737,33 @@ $!WheelDown::
      * @param {UIA.IUIAutomationElement} [AdobeEl] pass back the UIA element for reuse
      */
     static setRnderRplcPreset(dropPreset, dropSource := "Sequence", dropFormat := "QuickTime", timeout := 3, UIAObj?, &AdobeEl?) {
-        sources := Map("Sequence", true, "Individual Clips", true, "Preset", true)
-        formats := Map("DNxHR/DNxHD MXF OP1a", true, "MXF OP1a", true, "QuickTime", true)
+        sources := Map(
+            premDict.loc("$$$/Premiere/Libraries/Dialogs/ProjectManagerDialog/MatchSequence", "zdictionary_PPRO_{locale}.dat", "Sequence"), true,
+            premDict.loc("$$$/Premiere/Libraries/Dialogs/ProjectManagerDialog/MatchClips",    "zdictionary_PPRO_{locale}.dat", "Individual Clips"), true,
+            premDict.loc("$$$/Premiere/Libraries/Dialogs/ProjectManagerDialog/MatchPreset",   "zdictionary_PPRO_{locale}.dat", "Preset"), true
+        )
+        formats := Map(
+            premDict.loc("$$$/MediaCore/Exporters/ExporterMXF/DNxHDName",      "zdictionary_PPRO_{locale}.dat", "DNxHR/DNxHD MXF OP1a"), true,
+            premDict.loc("$$$/MediaCore/Exporters/ExporterXDCAMHD/Name",       "zdictionary_PPRO_{locale}.dat", "MXF OP1a"), true,
+            premDict.loc("$$$/MediaCore/Exporters/ExporterQuickTimeHost/Name", "zdictionary_PPRO_{locale}.dat", "QuickTime"), true
+        )
         presets := Map(
             ;// QuickTime
-            "GoPro CineForm RGB 12-bit with alpha at Maximum Bit Depth", true,
-            "GoPro CineForm RGB 12-bit with alpha", true,
-            "GoPro CineForm YUV 10-bit", true,
-            "Match Source - Apple ProRes 422 HQ", true,
-            "Match Source - Apple ProRes 422 LT", true,
-            "Match Source - Apple ProRes 422", true,
-            "Match Source - Apple ProRes 4444", true,
+            premDict.loc("$$$/AME/EncoderHost/Presets/49709269-0501-4521-9724-8f8a898c4098/PresetName", "zdictionary_PPRO_{locale}.dat", "GoPro CineForm RGB 12-bit with alpha at Maximum Bit Depth"), true,
+            premDict.loc("$$$/AME/EncoderHost/Presets/e0a3eb7f-5d2f-4448-bad5-fe7653cda224/PresetName", "zdictionary_PPRO_{locale}.dat", "GoPro CineForm RGB 12-bit with alpha"), true,
+            premDict.loc("$$$/AME/EncoderHost/Presets/485f9d11-45e1-47ca-b785-a3845c649daa/PresetName", "zdictionary_PPRO_{locale}.dat", "GoPro CineForm YUV 10-bit"), true,
+            premDict.loc("$$$/AME/EncoderHost/Presets/9aa7329c-5315-4fc6-8fa7-85774fd54613/PresetName", "zdictionary_PPRO_{locale}.dat", "Match Source - Apple ProRes 422 HQ"), true,
+            premDict.loc("$$$/AME/EncoderHost/Presets/21409891-a2c8-466a-8ee8-69ff79570278/PresetName", "zdictionary_PPRO_{locale}.dat", "Match Source - Apple ProRes 422 LT"), true,
+            premDict.loc("$$$/AME/EncoderHost/Presets/28a2efde-c9f0-4e1a-a4c2-0d286665ac46/PresetName", "zdictionary_PPRO_{locale}.dat", "Match Source - Apple ProRes 422"), true,
+            premDict.loc("$$$/AME/EncoderHost/Presets/3107b4a7-8aeb-4cc7-adf0-e9da66cbb8af/PresetName", "zdictionary_PPRO_{locale}.dat", "Match Source - Apple ProRes 4444"), true,
             ;// DNxHR/DNxHD
-            "Match Source - DNxHD", true,
+            premDict.loc("$$$/AME/EncoderHost/Presets/41e1afb0-aa24-4f94-b19e-3e2db25d020e/PresetName", "zdictionary_PPRO_{locale}.dat", "Match Source - DNxHD"), true,
             ;// MXF OP1a
-            "Match Source - AVC-Intra", true,
-            "Match Source - IMX", true,
-            "Match Source - XAVC", true,
-            "Match Source - XDCAM EX", true,
-            "Match Source - XDCAM HD", true
+            premDict.loc("$$$/AME/EncoderHost/Presets/b89ded3d-ba36-441b-bbc1-87b5c0706b19/PresetName", "zdictionary_PPRO_{locale}.dat", "Match Source - AVC-Intra"), true,
+            premDict.loc("$$$/AME/EncoderHost/Presets/b8228abd-71af-4967-9dc1-7bf0af53c752/PresetName", "zdictionary_PPRO_{locale}.dat", "Match Source - IMX"), true,
+            premDict.loc("$$$/AME/EncoderHost/Presets/669b411b-37d9-4686-a334-5d5fb28b3926/PresetName", "zdictionary_PPRO_{locale}.dat", "Match Source - XAVC"), true,
+            premDict.loc("$$$/AME/EncoderHost/Presets/3c8bdcfb-592e-4ec5-9b14-f5a448b57d66/PresetName", "zdictionary_PPRO_{locale}.dat", "Match Source - XDCAM EX"), true,
+            premDict.loc("$$$/AME/EncoderHost/Presets/a9e707f8-c448-49dd-9cc8-aa2f3293b74c/PresetName", "zdictionary_PPRO_{locale}.dat", "Match Source - XDCAM HD"), true,
         )
         customString := "Custom:"
         if (SubStr(dropFormat, 1, StrLen(customString)) !== customString) && !presets.Has(dropPreset)
@@ -4677,7 +4774,7 @@ $!WheelDown::
             throw PropertyError("Incorrect Parameter Value", -1, dropSource)
 
         if !IsSet(UIAObj) || (IsSet(UIAObj) && Type(UIAObj) != "UIA.IUIAutomationElement") {
-            try AdobeEl := UIA.ElementFromHandle("Render and Replace " this.exeTitle,, false)
+            try AdobeEl := UIA.ElementFromHandle(this.windowLocale_RndrReplace A_Space this.exeTitle,, false)
             catch {
                 return false
             }
@@ -4718,6 +4815,10 @@ $!WheelDown::
      * @returns {Boolean}
      */
     static setRnderRplcPath(path, timeout := 3, UIAObj?, &AdobeEl?) {
+        locale_chooseLoc    := premDict.loc("$$$/Dialogs/RenderBase/RenderLocationChooseLocation", "zdictionary_PPRO_{locale}.dat", "Choose Location...")
+        locale_nextToMedia  := premDict.loc("$$$/Dialogs/RenderBase/RenderLocationNextToOriginalMedia", "zdictionary_PPRO_{locale}.dat", "Next to Original Media")
+        locale_selectFolder := premDict.loc("$$$/Dialogs/RenderBase/SelectFolder", "zdictionary_PPRO_{locale}.dat", "Select Folder")
+
         if path = "timeline renders" {
             projPath := WinGet.ProjPath()
             path := WinGet.pathU(projPath.Dir "\..\timeline renders")
@@ -4726,7 +4827,7 @@ $!WheelDown::
         SetDefaultMouseSpeed(0)
         origPos := obj.MousePos()
         if !IsSet(UIAObj) || (IsSet(UIAObj) && Type(UIAObj) != "UIA.IUIAutomationElement") {
-            AdobeEl := UIA.ElementFromHandle("Render and Replace " this.exeTitle,, false)
+            AdobeEl := UIA.ElementFromHandle(this.windowLocale_RndrReplace A_Space this.exeTitle,, false)
         } else {
             AdobeEl := UIAObj
         }
@@ -4737,8 +4838,8 @@ $!WheelDown::
         if !WinWait("OS_PopupWindow " this.exeTitle,, timeout)
             return false
         flyout := UIA.ElementFromHandle("OS_PopupWindow " this.exeTitle,, false)
-        if path = "Next to Original Media" {
-            try item := flyout.WaitElement({Type:50020, Name:"Choose Location..."}, timeout)
+        if path = locale_nextToMedia {
+            try item := flyout.WaitElement({Type:50020, Name:locale_chooseLoc}, timeout)
             catch {
                 errorLog(TargetError("Could not find: Choose Location...", -1))
                 return false
@@ -4746,30 +4847,30 @@ $!WheelDown::
             Send( "{Click " item.Location.x A_Space item.location.y "}")
             return true
         }
-        try item := flyout.FindElement({Type:50020, Name:"Choose Location..."})
+        try item := flyout.FindElement({Type:50020, Name:locale_chooseLoc})
         catch {
             errorLog(TargetError("Could not find: Choose Location...", -1))
             return false
         }
-        Send( "{Click " item.Location.x A_Space item.location.y "}")
+        Send("{Click " item.Location.x A_Space item.location.y "}")
         MouseMove(origPos.x, origPos.y, 0)
-        if !WinWait("Select Folder " this.exeTitle,, 2)
+        if !WinWait(locale_selectFolder A_Space this.exeTitle,, 2)
             return false
-        hwnd := WinExist("Select Folder " this.exeTitle)
+        hwnd := WinExist(locale_selectFolder A_Space this.exeTitle)
         explorer.navigateUsingAddressbar(path, hwnd)
         try {
             selectFolderWin := UIA.ElementFromHandle(hwnd,, false)
-            selectFolderWin.WaitElement({Type:50000, Name:"Select Folder", AutomationId:"1"}, timeout).Click()
+            selectFolderWin.WaitElement({Type:50000, Name:locale_selectFolder, AutomationId:"1"}, timeout).Click()
         } catch {
             errorLog(TargetError("Could not find: Select Folder", -1))
             return false
         }
-        if !WinWaitActive("Render and Replace " this.exeTitle,, 3) && WinExist("Render and Replace " this.exeTitle) {
-            try WinActivate("Render and Replace " this.exeTitle)
+        if !WinWaitActive(this.windowLocale_RndrReplace A_Space this.exeTitle,, 3) && WinExist(this.windowLocale_RndrReplace A_Space this.exeTitle) {
+            try WinActivate(this.windowLocale_RndrReplace A_Space this.exeTitle)
             catch {
                 return false
             }
-            if !WinWaitActive("Render and Replace " this.exeTitle,, 3)
+            if !WinWaitActive(this.windowLocale_RndrReplace A_Space this.exeTitle,, 3)
                 return false
         }
         return true
@@ -4784,18 +4885,21 @@ $!WheelDown::
      * @returns {Boolean}
      */
     static setRnderRplcCheckBoxes(UIAObj?, &AdobeEl?, handles?, includeEffects := true) {
+        incHandles := premDict.loc("$$$/Premiere/DLG/RenderAndReplaceDialog/kResInCludeHandlesString", "zdictionary_PPRO_{locale}.dat", "Include Handles:")
+        incVidFX   := premDict.loc("$$$/Premiere/DLG/RenderAndReplaceDialog/kResInCludeEffectsString", "zdictionary_PPRO_{locale}.dat", "Include Video Effects")
+
         if !this.__checkPremRemoteFunc('properties/getSeqFrameRate') {
             errorLog(MethodError("Required PremiereRemote function missing.", -1))
             return false
         }
         if !IsSet(UIAObj) || (IsSet(UIAObj) && Type(UIAObj) != "UIA.IUIAutomationElement") {
-            AdobeEl := UIA.ElementFromHandle("Render and Replace " this.exeTitle,, false)
+            AdobeEl := UIA.ElementFromHandle(this.windowLocale_RndrReplace A_Space this.exeTitle,, false)
         } else {
             AdobeEl := UIAObj
         }
         try {
-            handlesCheckbox := AdobeEl.FindElement({LocalizedType:["check box", "checkbox"], Name:"Include Handles:"})
-            effCheckbox := AdobeEl.FindElement({LocalizedType:["check box", "checkbox"], Name:"Include Video Effects"})
+            handlesCheckbox := AdobeEl.FindElement({LocalizedType:50002, Name:incHandles})
+            effCheckbox     := AdobeEl.FindElement({LocalizedType:50002, Name:incVidFX})
         } catch {
             errorLog(TargetError("Could not find: checkboxes", -1))
             return false
@@ -4876,10 +4980,10 @@ $!WheelDown::
         sleep 50
         SendEvent(ksa.prem.rndrReplce)
         sleep 100
-        if !WinWait("Render and Replace " this.exeTitle,, 3) {
+        if !WinWait(this.windowLocale_RndrReplace A_Space this.exeTitle,, 3) {
             if (attempt ?? false) = "active" {
                 SendInput(ksa.prem.rndrReplce)
-                if !WinWait("Render and Replace " this.exeTitle,, 3) {
+                if !WinWait(this.windowLocale_RndrReplace A_Space this.exeTitle,, 3) {
                     tool.Cust("Waiting for rendering window timed out.`nLag may have caused the hotkey to be sent before Premiere was ready.")
                     errorLog(TargetError("Waiting for the Render and Replace window timed out.", -1))
                     return false
@@ -4901,14 +5005,14 @@ $!WheelDown::
             return false
         }
         sleep 50
-        if !WinWaitActive("Render and Replace " this.exeTitle,, 2) {
-            try WinActivate("Render and Replace " this.exeTitle)
-            if !WinWaitActive("Render and Replace " this.exeTitle,, 2) {
+        if !WinWaitActive(this.windowLocale_RndrReplace A_Space this.exeTitle,, 2) {
+            try WinActivate(this.windowLocale_RndrReplace A_Space this.exeTitle)
+            if !WinWaitActive(this.windowLocale_RndrReplace A_Space this.exeTitle,, 2) {
                 errorLog(MethodError("render and replace couldn't activate", -1))
                 return false
             }
         }
-        try AdobeEl.FindElement({Type:50000, Name:"OK"}).Invoke()
+        try AdobeEl.FindElement({Type:50000, Name:this.buttLocale_OK}).Invoke()
         catch {
             errorLog(MethodError("couldn't interact with OK button", -1))
             return false
@@ -4946,6 +5050,7 @@ $!WheelDown::
      * `Difference`, `Exclusion`, `Subtract`, `Divide`, `Hue`, `Saturation`, `Color`, `Luminosity`
      */
     static setBlendMode(blendModeString) {
+        blendModeString := this.__localBlendMode(blendModeString)
         selected := this.isClipSelected()
         if !selected || selected == null
             return
@@ -4955,6 +5060,26 @@ $!WheelDown::
             blendMode := effCont.FindElement({Type:50003},, 2)
             blendMode.FindElement({Type:50007, Name:blendModeString}).Select()
         }
+    }
+
+    static __localBlendMode(name) {
+        static en := ["Normal", "Dissolve", "Darken", "Multiply", "Color Burn", "Linear Burn", "Darker Color",
+            "Lighten", "Screen", "Color Dodge", "Linear Dodge (Add)", "Lighter Color",
+            "Overlay", "Soft Light", "Hard Light", "Vivid Light", "Linear Light", "Pin Light", "Hard Mix",
+            "Difference", "Exclusion", "Subtract", "Divide", "Hue", "Saturation", "Color", "Luminosity"]
+        raw := premDict.loc("$$$/MediaCore/AEFilters/Opacity/BlendModeChoicesUI", "zdictionary_PPRO_{locale}.dat")
+        if raw = ""
+            return name
+        names := []
+        for item in StrSplit(raw, "|")
+            if item != "(-"
+                names.Push(item)
+        if names.Length != en.Length ;// list might change in a future version, don't guess
+            return name
+        for i, v in en
+            if v = name
+                return names[i]
+        return name
     }
 
     /**
@@ -5088,10 +5213,10 @@ $!WheelDown::
         if !progMon := premUIA_Values.getLivePanel("programMonitor")
             return
         if wait = false || !IsInteger(wait) || wait < 1 {
-            try transButton := progMon.FindElement({Type:50000, Name:"Apply Default Transitions to Selection", matchmode:"Substring"})
+            try transButton := progMon.FindElement({Type:50000, Name:this.menusLocale_ApplySelection, matchmode:"Substring"})
             return (IsSet(transButton) && transButton != false)
         }
-        try transButton := progMon.WaitElement({Type:50000, Name:"Apply Default Transitions to Selection", matchmode:"Substring"}, wait)
+        try transButton := progMon.WaitElement({Type:50000, Name:this.menusLocale_ApplySelection, matchmode:"Substring"}, wait)
         return (IsSet(transButton) && transButton != false)
     }
 
@@ -5125,7 +5250,7 @@ $!WheelDown::
      * @param {Boolean} [reverse=false] whether the index will be pushed forwards or backwards
      */
     static syncClipChannels(reverse := false) {
-        clipTitle := "Modify Clip"
+        clipTitle := this.windowLocale_ModifyClip
         el := UIA.ElementFromHandle(clipTitle A_Space this.winTitle,, false)
         if !IsAudioChannelsTabActive(el)
             return null
@@ -5173,7 +5298,7 @@ $!WheelDown::
             SetChannel(rSubs, next)
         }
 
-        el.FindFirst({Type: 50000, Name: "OK"}).Invoke()
+        el.FindFirst({Type: 50000, Name: this.buttLocale_OK}).Invoke()
         return true
 
         ;// ======= helpers =======
@@ -5203,7 +5328,8 @@ $!WheelDown::
         /** determines whether the audio tab is selected */
         isAudioChannelsTabActive(el) {
             try {
-                preset := el.FindFirst({Name: "Choose a preset audio channel configuration."})
+                tabLocale_AudioConfig := premDict.loc("$$$/Premiere/Libraries/Dialogs/ModifyClip/PresetPopupToolTip", "zdictionary_PPRO_{locale}.dat", "Choose a preset audio channel configuration.")
+                preset := el.FindFirst({Name: tabLocale_AudioConfig})
                 tree   := el.FindFirst({Type: 50023})
                 if !preset || !tree
                     return false
@@ -5261,14 +5387,16 @@ $!WheelDown::
             return null
         if !WinActive(this.winTitle)
             switchTo.Premiere()
+        progDashLocale := premDict.loc("$$$/Premiere/Handlers/Tools/UnifiedHeader/ProgressPanelButton/ToolTip", "zdictionary_PPRO_{locale}.dat", "Open Progress Dashboard")
+        percentLocale := premDict.loc("$$$/Mediacore/VideoScopes/PercentSymbol", "zdictionary_PPRO_{locale}.dat", "%")
         tab := premUIA_Values.getLivePanel('homeTab')
-        prog := tab.FindElement({Name: "Open Progress Dashboard", type: 50000})
+        prog := tab.FindElement({Name: progDashLocale, type: 50000})
         prog.invoke()
 
         if !WinWait("OS_PopupWindow " this.exeTitle,, 5)
             return null
         flyout := UIA.ElementFromHandle("OS_PopupWindow " this.exeTitle,, false)
-        try items := flyout.FindElements({Type: 50025, Name: "%", matchmode: "Substring"})
+        try items := flyout.FindElements({Type: 50025, Name: percentLocale, matchmode: "Substring"})
         prog.invoke()
         return (IsSet(items) && Type(items) = "Array" ? (items.length > 0) : null)
     }
@@ -5368,8 +5496,8 @@ $!WheelDown::
         try this.uxpIcon.destroy()
         try SetTimer(this.__checkRemote.Bind(this), 0)
         try SetTimer(this.__checkRemoteUXP.Bind(this), 0)
-		try WinEvent.Stop('Exist', "Save Project " this.exeTitle)
-        try WinEvent.Stop('Close', "Save Project " this.exeTitle)
+		try WinEvent.Stop('Exist', this.windowLocale_SaveProj A_Space this.exeTitle)
+        try WinEvent.Stop('Close', this.windowLocale_SaveProj A_Space this.exeTitle)
         try WinEvent.Stop("Show", this.exeTitle " Clip Fx Editor")
         try WinEvent.Stop("Close", this.exeTitle " Clip Fx Editor")
         try WinEvent.Stop("Close", this.exeTitle)
@@ -5467,6 +5595,17 @@ $!WheelDown::
             Hotkey("NumpadDiv", this().__divHotkey, "On")
         }
     }
+}
+
+class premDict extends AdobeDict {
+    ;// ====== `AdobeDict` configuration ======
+    static __app := "prem"
+
+    ;// ====== `AdobeDict` hooks ======
+    static __getDictDir()         => ptf.ProgFi "\Adobe\Adobe Premiere Pro " SubStr(A_YYYY, 1, 2) SubStr(prem.currentSetVer, 1, 2) "\Dictionaries\"
+    static __getWinTitle()        => prem.winTitle
+    static __getInstalledLocale() => prem.__getPremLocale()
+    static __getActiveLocale()    => prem.__remoteUXP('properties/getLocale')
 }
 
 class PremHotkeys {

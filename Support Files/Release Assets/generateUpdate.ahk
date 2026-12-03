@@ -32,6 +32,7 @@ if !opts
     ExitApp()
 
 changeInstallVer     := opts["changeInstallVer"]
+rebuildAEDict        := opts["rebuildAEDict"]
 rebuildCEP           := opts["rebuildCEP"]
 rebuildUXP           := opts["rebuildUXP"]
 rebuildCCX           := opts["rebuildCCX"]
@@ -54,6 +55,7 @@ promptBuildOptions(defaultVer) {
     steps := [
         ["backupPremiereFiles",  "Backup Adobe files (Prem / AE / Media Encoder)"],
         ["changeInstallVer",     "Change install version (AppData)"],
+        ["rebuildAEDict",        "Rebuild AE Dictionary"],
         ["rebuildCEP",           "Rebuild CEP (AERemote)"],
         ["rebuildUXP",           "Rebuild UXP (PremiereRemote-uxp)"],
         ["rebuildCCX",           "Rebuild UXP .ccx file"],
@@ -139,6 +141,8 @@ if rebuildCEP
     RunWait(ptf.Backups "\Adobe Backups\After Effects\AERemote\cep\replaceAndReset.ahk")
 if rebuildUXP && !rebuildCCX
     RunWait(ptf.Backups "\Adobe Backups\Premiere\PremiereRemote\uxp\replaceAndReset.ahk")
+if rebuildAEDict
+    RunWait(ptf.Backups "\Adobe Backups\After Effects\Dictionary Files\build dict.ahk")
 
 if backupPremiereFiles {
     ;//* KotET

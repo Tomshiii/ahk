@@ -226,3 +226,12 @@ export async function getPrefPath(): Promise<string> {
     const user = path.basename(home);     // "jane"
     return path.join(home, "Documents", "Adobe", "Premiere Pro", ver, `Profile-${user}`, "Adobe Premiere Pro Prefs");
 }
+
+/**
+ * return the currently active locale
+ * @returns {string}
+ */
+export async function getLocale(): Promise<string> {
+    const uxp = require("uxp");
+    return uxp.host.uiLocale;
+}

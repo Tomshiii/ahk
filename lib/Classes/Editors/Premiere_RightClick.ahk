@@ -2,8 +2,8 @@
  * @description move the Premiere Pro playhead to the cursor
  * @premVer 27.0
  * @author tomshi, taranVH
- * @date 2026/12/02
- * @version 2.5.13
+ * @date 2026/12/03
+ * @version 2.5.14
  ***********************************************************************/
 ; { \\ #Includes
 #Include "%A_Appdata%\tomshi\lib"
@@ -411,7 +411,7 @@ class rbuttonPrem {
 		;// the callback only flags an abort. tearing state down from here would wipe `title`/`premObj`
 		;// etc. while the main thread is still mid-run (focus can briefly shift during sequence loads).
 		;// the main thread checks `this.abort` and cleans up itself
-		try WinEvent.NotActive((*) => (this.abort := true), prem.exeTitle,, "Save Project ahk_exe Adobe Premiere Pro.exe")
+		try WinEvent.NotActive((*) => (this.abort := true), prem.exeTitle,, prem.windowLocale_SaveProj " ahk_exe Adobe Premiere Pro.exe")
 		InstallMouseHook(1)
 		try this.premObj := CLSID_Objs.load("prem")
 		catch {

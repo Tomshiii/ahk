@@ -2,8 +2,8 @@
  * @description my version of the `HotkeylessAHK` file
  * @link https://github.com/sebinside/HotkeylessAHK
  * @author sebinside, tomshi
- * @date 2026/11/25
- * @version 1.1.28
+ * @date 2026/12/03
+ * @version 1.1.29
  ***********************************************************************/
 
 #Requires AutoHotkey v2.0
@@ -142,8 +142,11 @@ class OtherFuncs {
             errorLog(MethodError("PremiereRemote UXP extension is required for this function"))
             return
         }
-        backupsPath := ptf.Backups
-        templateFile := backupsPath "\Adobe Backups\Premiere\Template\v" SubStr(prem.currentSetVer, 1, 2) "_2160p29.97.prproj"
+        templateFile := ptf.Backups "\Adobe Backups\Premiere\Template\v" SubStr(prem.currentSetVer, 1, 2) "_2160p29.97.prproj"
+        if !FileExist(templateFile) {
+            errorLog(TargetError("template file does not exist", -1))
+            return
+        }
         prem.__remoteUXP('custom/setupProjBin',, "templateProjectPath=" templateFile, "includeOptionalAssets=true")
     }
 
@@ -225,15 +228,17 @@ class OtherFuncs {
                     trackType.select()
                 }
                 if i = 3 && subMixes = "yes" {
+                    locale_beforeFirstTrack := premDict.loc("$$$/Premiere/Libraries/Dialogs/AddAVTracksDialog", "zdictionary_PPRO_{locale}.dat", "Before First Track")
+                    locale_Stereo           := premDict.loc("$$$/Premiere/Libraries/Dialogs/ModifyClip/Stereo", "zdictionary_PPRO_{locale}.dat", "Stereo")
                     subBoxes := group.FindElements({Type:50003})
-                    placement := subBoxes[1].FindElement({Type:50007, Name: "Before First Track"})
+                    placement := subBoxes[1].FindElement({Type:50007, Name: locale_beforeFirstTrack})
                     placement.select()
-                    trackType := subBoxes[2].FindElement({Type:50007, Name: "Stereo"})
+                    trackType := subBoxes[2].FindElement({Type:50007, Name: locale_Stereo})
                     trackType.select()
                 }
             }
 
-            okButt := tracksUIA.FindElement({Type:50000, Name: "OK"})
+            okButt := tracksUIA.FindElement({Type:50000, Name: prem.buttLocale_OK})
             okButt.Invoke()
         } catch as e {
             throw e
@@ -259,7 +264,7 @@ class OtherFuncs {
         sleep 250
         timelineObj := premUIA_Values.getLivePanel("timelineWindow",, &uiaEl)
         audIndex := prem.__retrieveAudLayerIndex(uiaEl)
-        trackLocks := timelineObj.FindElements({Type:50000, Name:"Toggle Track Lock"},,, audIndex.children[audIndex.audIndex])
+        trackLocks := timelineObj.FindElements({Type:50000, Name:prem.buttLocale_ToggleTrack},,, audIndex.children[audIndex.audIndex])
         trackLocks[index-1].Invoke()
         trackLocks[index+3].Invoke()
     }

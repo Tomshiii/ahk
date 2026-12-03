@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A script to facilitate retrieving and setting UIA values within `Core Functionality.ahk`
  * @author tomshi
- * @date 2026/11/11
- * @version 1.1.2
+ * @date 2026/12/03
+ * @version 1.1.3
  ***********************************************************************/
 #SingleInstance Ignore
 #Include "%A_Appdata%\tomshi\lib"
@@ -243,7 +243,7 @@ __deleteUIA() {
 
 __doExit(premUIAobj?) {
     try SetTimer(__pollRemoteIcons, 0)
-    try CLSID_Objs.writeProp("prem", Map("__uxpOpen", false))
+    try CLSID_Objs.writeProp("prem", Map("__uxpOpen", false, "premDict_Locale", ""))
     __deleteUIA()
     __resetIsActive()
     __resetObj(premUIAobj?)

@@ -1,12 +1,19 @@
-# <> Release 2.21.x - 
+# <> Release 2.22.0 - Basic Localisation Support
+This release brings along some basic localisation support for *most* `AE`/`Premiere` functions. I cannot guarantee that this localisation extends through my entire repo, but some, if not most functions should now work regardless of which language `AE`/`Premiere` is currently using.
 
 ## Functions
-- ✏️ Added `ae.xY()`; `existsAndActive()`, `__checkDialogueClass()`, `__busyWindows()`
+- ✏️ Added `AdobeDict {`
+    - `premDict {`/`aeDict {` both feed into this class
 
 ### 📝 `prem {`
+- ✏️ Added `premDict {`
 - ✏️ Added `selectAllClipsAtCursor()`, `existsAndActive()`
 - ✅ Fixed `__focusTimeline()` not using UIA when it was supposed to
 - ✅ Fixed `getTimeline()` setting the `timelineYValue` a few pixels off
+
+### 📝 `ae {`
+- ✏️ Added `aeDict {`
+- ✏️ Added `existsAndActive()`, `__checkDialogueClass()`, `__busyWindows()`
 
 ### 📝 `PremiereRemote`
 - ✏️ Added `custom/selectAllClipsAtPlayhead`

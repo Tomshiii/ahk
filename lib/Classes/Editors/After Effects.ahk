@@ -3,8 +3,8 @@
  * Functions are not guaranteed to work correctly on previous versions of AE. Please see the version number below to know which version of AE I am currently using for testing.
  * @aeVer 27.0
  * @author tomshi
- * @date 2026/12/02
- * @version 1.7.4
+ * @date 2026/12/03
+ * @version 1.8.0
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -25,6 +25,7 @@
 #Include Classes\null.ahk
 #Include Classes\Apps\docker.ahk
 #Include Classes\Editors\AdobeRemoteUXP.ahk
+#Include Classes\Editors\AdobeDict.ahk
 #Include Other\UIA\UIA.ahk
 #Include Other\_socket.ahk
 #Include Other\WinEvent.ahk
@@ -64,6 +65,7 @@ class AE extends AdobeRemoteUXP {
             return orig(self, args*)
         }
 
+        this.__setCommonDict()
         if A_ScriptName != "Core Functionality.ahk" && winExt.ExistRegex("Core Functionality.ahk",,,, true) && !this.__ignoreWinExist() {
             try {
                 activeObj := CLSID_Objs.load("ae")
@@ -337,6 +339,49 @@ class AE extends AdobeRemoteUXP {
         }
         return ""
     }
+
+    /**
+     * Sets values for common strings that are required to be localised
+     */
+    static __setCommonDict() {
+        vars := {
+            ;// Windows
+            windowLocale_SaveProj:       {location: "$$$/AE/Egg/Dialog/Progress/SaveProject/Title",  file: "after_effects_{locale}.dat", default: "Save Project"},
+            windowLocale_SaveAs:         {location: "$$$/AE/File/SaveAs/NamePrompt",                 file: "after_effects_{locale}.dat", default: "Save As"},
+            windowLocale_ImportFile:     {location: "$$$/AE/ImportDialog/ImportSingle",              file: "after_effects_{locale}.dat", default: "Import File"},
+            windowLocale_ImportMulti:    {location: "$$$/AE/ImportDialog/ImportMultiple",            file: "after_effects_{locale}.dat", default: "Import Multiple Files"},
+            windowLocale_ImportPrem:     {location: "$$$/AE/PremiereProImport/ImportProjectTitle",   file: "after_effects_{locale}.dat", default: "Import Adobe Premiere Project"},
+            windowLocale_ImportVanish:   {location: "$$$/ae/ImportVanishingPoint/DialogPrompt",      file: "after_effects_{locale}.dat", default: "Select A Vanishing Point Exchange (.vpe) to Import"},
+            windowLocale_NewPlaceholder: {location: "$$$/AE/dialogs/NewPlaceholder/dialog",          file: "after_effects_{locale}.dat", default: "New Placeholder"},
+            windowLocale_SolidSettings:  {location: "$$$/AE/Dialogs/Solid/dialog",                   file: "after_effects_{locale}.dat", default: "Solid Settings"},
+            windowLocale_CompSettings:   {location: "$$$/AE/Dialogs/CompSettings/dialog",            file: "after_effects_{locale}.dat", default: "Composition Settings"},
+            windowLocale_KbdShortcuts:   {location: "$$$/dvaeve/ksv/kResDLGShortcutsDlgTitle",       file: "after_effects_{locale}.dat", default: "Keyboard Shortcuts"},
+            windowLocale_Prefs:          {location: "$$$/AE/Dialog/PrefsDialog",                     file: "after_effects_{locale}.dat", default: "Preferences"},
+            windowLocale_Open:           {location: "$$$/AE/MenuID/0239/Open_4046",                  file: "after_effects_{locale}.dat", default: "Open"},
+            windowLocale_OpenProj:       {location: "$$$/AE/Egg/Dialog/Progress/ProjectLoad/Title",  file: "after_effects_{locale}.dat", default: "Open Project"},
+
+            ;// buttons
+            buttLocale_Fit:              {location: "$$$/AE/ItemButtonBar/MagnificationPopup/Fit",        file: "after_effects_{locale}.dat", default: "Fit"},
+            buttLocale_FitUpTo100:       {location: "$$$/AE/ItemButtonBar/MagnificationPopup/FitUpTo100", file: "after_effects_{locale}.dat", default: "Fit up to 100%"}
+        }
+
+        ;// reuse the values Core Functionality already resolved, otherwise look them up here
+        fromCore := ""
+        if A_ScriptName != "Core Functionality.ahk" && winExt.ExistRegex("Core Functionality.ahk",,,, true) {
+            names := []
+            for name in vars.OwnProps()
+                names.Push(name)
+            try fromCore := CLSID_Objs.loadProp("ae", names)
+        }
+
+        for name, v in vars.OwnProps() {
+            val := ""
+            if IsObject(fromCore)
+                try val := fromCore[name]
+            this.%name% := (val != "") ? val : aeDict.loc(v.location, v.file, v.default, v.HasOwnProp("stripAccel") && v.stripAccel)
+        }
+    }
+    static aeDict_Locale := ""
 
     ;// CEP + UXP socket probe. (UXP only needs `AdobeRemoteUXP.__checkRemoteUXP()` but this is kept as it also serves CEP)
     static __checkRemote(port := 42500, cepOrUXP := "cep") {
@@ -747,7 +792,7 @@ class AE extends AdobeRemoteUXP {
         }
         ;// the below windows will halt or delay the save process if they exist
         ; waitSave := "(?:) " this.winTitle
-        haltSave := "(?:Save Project) " this.winTitle
+        haltSave := "(?:" this.windowLocale_SaveProj ") " this.winTitle
         if winExt.ExistRegex(haltSave)
             return "busy"
         /* if winExt.ExistRegex(waitSave) {
@@ -778,7 +823,7 @@ class AE extends AdobeRemoteUXP {
         if !this.__checkAERemoteFunc("save")
             return false
 
-        saveTitle := "Save Project " this.exeTitle
+        saveTitle := this.windowLocale_SaveProj A_Space this.exeTitle
         state     := {hasAppeared: false, hasClosed: false}
         blocker   := block_ext()
         unblock   := (*) => blocker.Off() ;// single function object so SetTimer can reset the same timer
@@ -871,11 +916,12 @@ class AE extends AdobeRemoteUXP {
 
     /**
      * Sets the zoom state of the current viewer
-     * @param {String | Number} [zoom="Fit up to 100%"] `Fit`, `Fit up to 100%`, or a number from `1` to `1600`
+     * @param {String | Number} [zoom="fitUpTo100"] `fit`, `fitUpTo100`, or a number from `1` to `1600`. These are language neutral - no need to know what the menu entries are called in your locale. For backwards compatibility the menu entry names (`Fit`, `Fit up to 100%`) are also accepted, in either English or the user's locale.
      * @returns {Boolean}
      */
-    static setViewerZoom(zoom := "Fit up to 100%") {
-        isFit := (zoom = "Fit" || zoom = "Fit up to 100%")
+    static setViewerZoom(zoom := "fitUpTo100") {
+        zoom  := this.__resolveZoom(zoom)
+        isFit := (zoom = "fit" || zoom = "fitUpTo100")
         if !isFit && (!IsNumber(zoom) || zoom < 1 || zoom > 1600) {
             errorLog(TypeError("Incorrect Parameter type in Parameter #1", -1, zoom),,, true)
             return false
@@ -888,6 +934,22 @@ class AE extends AdobeRemoteUXP {
 
         ;// AERemote unavailable, function not registered yet, or the Fit menu lookup failed
         return this.__uiaSetZoom(zoom)
+    }
+
+    /**
+     * Normalises the `zoom` param of `setViewerZoom()` into either `fit`, `fitUpTo100`, or whatever was passed in (so numbers can be validated by the caller). Accepts the language neutral values, the English menu entry names, and the menu entry names in the user's locale.
+     * @param {String | Number} zoom
+     * @returns {String | Number}
+     */
+    static __resolveZoom(zoom) {
+        if IsNumber(zoom)
+            return zoom
+        zoom := Trim(String(zoom))
+        if zoom = "fit" || (this.buttLocale_Fit != "" && zoom = this.buttLocale_Fit)
+            return "fit"
+        if zoom = "fitUpTo100" || zoom = "Fit up to 100%" || (this.buttLocale_FitUpTo100 != "" && zoom = this.buttLocale_FitUpTo100)
+            return "fitUpTo100"
+        return zoom
     }
 
     static __uiaSetZoom(zoom) {
@@ -905,13 +967,15 @@ class AE extends AdobeRemoteUXP {
         coord.s()
         origMouse := obj.MousePos()
         SetMouseDelay(0)
-        if zoom = "Fit" || zoom = "Fit up to 100%" {
+        magPercentLocale := aeDict.loc("$$$/AE/CompItemButtonBar/Tooltip/MagnificationPercentage", "after_effects_{locale}.dat", "Magnification percentage. ")
+        magPercentLocale :=  SubStr(magPercentLocale, 1, InStr(magPercentLocale, A_Space)-2)
+        if zoom = "fit" || zoom = "fitUpTo100" {
             ;// we need to resort to manually clicking and opening the dropdown
             ;// because if we don't ae will throw up an error window complaining
             try {
                 origCoords := obj.MousePos()
-                zoom := "Fit up to 100%"
-                combo := aeWin.FindElement({Type:50003, Name:"Magnification percentage", matchmode:"Substring"})
+                tZoom  := (zoom = "fit") ? this.buttLocale_Fit : this.buttLocale_FitUpTo100
+                combo := aeWin.FindElement({Type:50003, Name:magPercentLocale, matchmode:"Substring"})
                 combo.Click()
 
                 if !WinWait("OS_PopupWindow" A_Space ae.winTitle,, 3) {
@@ -919,7 +983,7 @@ class AE extends AdobeRemoteUXP {
                     return false
                 }
                 newHandle := UIA.ElementFromHandle("OS_PopupWindow" A_Space ae.winTitle,, false)
-                dropdown := newHandle.FindElement({Type: 50020, Name:zoom})
+                dropdown := newHandle.FindElement({Type: 50020, Name:tZoom})
                 MouseMove(dropdown.location.x, dropdown.Location.y, 0)
                 SendInput("{LButton}")
                 MouseMove(origCoords.x, origCoords.y, 0)
@@ -931,7 +995,7 @@ class AE extends AdobeRemoteUXP {
         }
 
         try {
-            editTextBox := aeWin.FindElement({Type:50004, Name:"Magnification percentage", matchmode:"Substring"})
+            editTextBox := aeWin.FindElement({Type:50004, Name:magPercentLocale, matchmode:"Substring"})
             percent := editTextBox.WalkTree("+1") ;// finds {Type: 50020, Name:"%"}
         } catch {
             return false
@@ -949,7 +1013,7 @@ class AE extends AdobeRemoteUXP {
         el := false
         for v in editText {
             for child in v.children {
-                if InStr(child.Name, "Magnification percentage") {
+                if InStr(child.Name, magPercentLocale) {
                     el := child
                     break 2
                 }
@@ -1014,7 +1078,8 @@ class AE extends AdobeRemoteUXP {
 
     /**
      * Uses UIA to determine if the desired tool is selected. This function may fail if the desired tool is not visible on the screen.
-     * @param {String} [toolName] the name of the tool as seen in UIA. ie; `Selection Tool`, `Hand Tool`, `Zoom Tool`, `Orbit Around Cursor Tool`, `Pan Under Cursor Tool`, `Dolly Towards Cursor Tool`, `Rotation Tool`, `Pan Behind (Anchor Point) Tool`, `Rectangle Tool`, `Cube Tool`, `Pen Tool`, `Horizontal Type Tool`, `Brush Tool`, `Clone Stamp Tool`, `Eraser Tool`, Object Matte Tool`, `Puppet Position Pin Tool`
+     * @param {String} [toolName] the tool you wish to check. Language neutral keys (listed in `toolKeys`) are preferred; ie. `selectionTool`, `handTool`, `zoomTool`, `orbitTool`, `panUnderCursorTool`, `dollyTool`, `rotationTool`, `panBehindTool`, `rectangleTool`, `cubeTool`, `penTool`, `textTool`, `brushTool`, `cloneTool`, `eraserTool`, `objectMatteTool`, `puppetTool`. The English name (ie. `Hand Tool`) and the name in the user's locale (ie. `Handwerkzeug`) are also accepted - whichever is passed is translated to the user's locale before UIA is searched.
+     * @param {Boolean} [returnObj=false]
      * @returns {null | Boolean | Object}
      * if `returnObj` is `false`;
      *   - returns `null` when; AE window cannot be determined, AE window is not active, UIA cannot find the `ToolsTab` or the desired tool's button.
@@ -1028,9 +1093,10 @@ class AE extends AdobeRemoteUXP {
         if !WinActive(this.winTitle) && !WinActive(this.class) && (IsSet(n) && isObjHasProp(n, 'wintitle', false) && n.wintitle != "") {
             return (returnObj=false) ? null : {error: true, selected: null, toolEl: null, tool: null, aeUIA: null}
         }
-        if !this.toolsMap.Has(toolName) {
+        engName := this.__englishTool(toolName)
+        if engName = "" || !this.toolsMap.Has(engName) {
             errorLog(TargetError("Desired tool does not exist", -1, toolName))
-            return null
+            return (returnObj=false) ? null : {error: true, selected: null, toolEl: null, tool: null, aeUIA: null}
         }
         aeUIA := UIA.ElementFromHandle(n.winTitle " " this.winTitle,, false)
         try toolsTab := aeUIA.FindElement({Type:50033, Name: "ToolsTab"})
@@ -1038,56 +1104,137 @@ class AE extends AdobeRemoteUXP {
             errorLog(TargetError("Failed to find the Tools Tab", -1))
             return (returnObj=false) ? null : {error: true, selected: null, toolEl: null, tool: null, aeUIA: null}
         }
-        try tool := toolsTab.FindElement({Type:50000, Name:toolName, matchmode:"Substring"})
+        localName := this.__localTool(engName)
+        try tool := toolsTab.FindElement({Type:50000, Name:localName, matchmode:"Substring"})
         catch {
-            errorLog(TargetError("Failed to find the desired tool", -1, toolName))
+            errorLog(TargetError("Failed to find the desired tool", -1, engName " (" localName ")"))
             return (returnObj=false) ? null : {error: true, selected: null, toolEl: null, tool: null, aeUIA: null}
         }
         toolBool := (tool.Value = "Selected") ? true : false
         return (returnObj = false ? toolBool : {error: false, selected: toolBool, toolbarEl: toolsTab, tool: tool, aeUIA: aeUIA})
     }
 
-    static toolsMap := Map(
-        "Selection Tool", true,
-        "Hand Tool", true,
-        "Zoom Tool", true,
-        "Orbit Around Cursor Tool", true,
-        "Pan Under Cursor Tool", true,
-        "Dolly Towards Cursor Tool", true,
-        "Rotation Tool", true,
-        "Pan Behind (Anchor Point) Tool", true,
-        "Rectangle Tool", true,
-        "Cube Tool", true,
-        "Pen Tool", true,
-        "Horizontal Type Tool", true,
-        "Brush Tool", true,
-        "Clone Stamp Tool", true,
-        "Eraser Tool", true,
-        "Object Matte Tool", true,
-        "Puppet Position Pin Tool", true
+    /**
+     * Language neutral tool keys accepted by `isToolSelected()`/`selectTool()` (mirrors the `selectionTool` style keys used by `Prem.selectTool()`). Each maps to the English name used as the key in `toolsMap`.
+     */
+    static toolKeys := Map(
+        "selectionTool",       "Selection Tool",
+        "handTool",            "Hand Tool",
+        "zoomTool",            "Zoom Tool",
+        "orbitTool",           "Orbit Around Cursor Tool",
+        "panUnderCursorTool",  "Pan Under Cursor Tool",
+        "dollyTool",           "Dolly Towards Cursor Tool",
+        "rotationTool",        "Rotation Tool",
+        "panBehindTool",       "Pan Behind (Anchor Point) Tool",
+        "rectangleTool",       "Rectangle Tool",
+        "cubeTool",            "Cube Tool",
+        "penTool",             "Pen Tool",
+        "textTool",            "Horizontal Type Tool",
+        "brushTool",           "Brush Tool",
+        "cloneTool",           "Clone Stamp Tool",
+        "eraserTool",          "Eraser Tool",
+        "objectMatteTool",     "Object Matte Tool",
+        "puppetTool",          "Puppet Position Pin Tool"
     )
 
     /**
+     * Maps the English tool names to the dictionary key holding the tool's name in the user's locale. `isToolSelected()`/`selectTool()` resolve whatever they're given (a `toolKeys` key, the English name, or the locale name) to one of these English names with `__englishTool()`, then translate it with `__localTool()` before handing it to UIA.
+     */
+    static toolsMap := Map(
+        "Selection Tool",                  "$$$/AE/Tool_Palette/LStr/0002",
+        "Hand Tool",                       "$$$/AE/Tool_Palette/LStr/0042",
+        "Zoom Tool",                       "$$$/AE/Tool_Palette/LStr/0044",
+        "Orbit Around Cursor Tool",        "$$$/AE/Tool_Palette/LStr/0100",
+        "Pan Under Cursor Tool",           "$$$/AE/Tool_Palette/LStr/0106",
+        "Dolly Towards Cursor Tool",       "$$$/AE/Tool_Palette/LStr/0111",
+        "Rotation Tool",                   "$$$/AE/Tool_Palette/LStr/0004",
+        "Pan Behind (Anchor Point) Tool",  "$$$/AE/Tool_Palette/LStr/0006",
+        "Rectangle Tool",                  "$$$/AE/Tool_Palette/LStr/0030",
+        "Cube Tool",                       "$$$/AE/Tool_Palette/LStr/0128",
+        "Pen Tool",                        "$$$/AE/Tool_Palette/LStr/0014",
+        "Horizontal Type Tool",            "$$$/AE/Tool_Palette/LStr/0038",
+        "Brush Tool",                      "$$$/AE/Tool_Palette/LStr/0022",
+        "Clone Stamp Tool",                "$$$/AE/Tool_Palette/LStr/0026",
+        "Eraser Tool",                     "$$$/AE/Tool_Palette/LStr/0028",
+        "Object Matte Tool",               "$$$/AE/Tool_Palette/LStr/0072",
+        "Puppet Position Pin Tool",        "$$$/AE/Tool_Palette/LStr/0060"
+    )
+
+    /** dictionary keys for the type tools. UIA is searched for both as the toolbar groups them together */
+    static __typeToolKeys := Map("Horizontal Type Tool", "$$$/AE/Tool_Palette/LStr/0038", "Vertical Type Tool", "$$$/AE/Tool_Palette/LStr/0040")
+
+    /**
+     * Resolves a tool name to the English name used as the key in `toolsMap`/`__typeToolKeys`. Accepts a language neutral `toolKeys` key (ie. `handTool`), the English name (ie. `Hand Tool`), or the name in the user's locale (with or without the trailing hotkey UIA reports, ie. `Handwerkzeug (H)`).
+     * @param {String} toolName
+     * @returns {String} the English name, or an empty string if it couldn't be resolved
+     */
+    static __englishTool(toolName) {
+        toolName := Trim(RegExReplace(toolName, "\s\([^)]*\)$"))
+        for key, engName in this.toolKeys {
+            if toolName = key
+                return engName
+        }
+        for engName in this.toolsMap {
+            if toolName = engName
+                return engName
+        }
+        for engName in this.__typeToolKeys {
+            if toolName = engName
+                return engName
+        }
+        ;// not neutral/English - check the user's locale
+        for engName in this.toolsMap {
+            if toolName = this.__localTool(engName)
+                return engName
+        }
+        for engName in this.__typeToolKeys {
+            if toolName = this.__localTool(engName)
+                return engName
+        }
+        return ""
+    }
+
+    /**
+     * Returns the name of a tool in the user's locale (as UIA will see it), falling back to the English name if it can't be found
+     * @param {String} toolName the English name of the tool, eg. `Hand Tool`. Must exist in `toolsMap` or `__typeToolKeys`
+     * @returns {String}
+     */
+    static __localTool(toolName) {
+        key := this.toolsMap.Has(toolName) ? this.toolsMap[toolName] : this.__typeToolKeys[toolName]
+        return aeDict.loc(key, "after_effects_{locale}.dat", toolName)
+    }
+
+    /**
      * This function will attempt to select the desired tool using UIA.
-     * @param {String} [toolName=Selection Tool] the name of the tool as seen in UIA. ie; `Selection Tool`, `Hand Tool`, `Zoom Tool`, `Orbit Around Cursor Tool`, `Pan Under Cursor Tool`, `Dolly Towards Cursor Tool`, `Rotation Tool`, `Pan Behind (Anchor Point) Tool`, `Rectangle Tool`, `Cube Tool`, `Pen Tool`, `Horizontal Type Tool`, `Brush Tool`, `Clone Stamp Tool`, `Eraser Tool`, `Object Matte Tool`, `Puppet Position Pin Tool`
+     * @param {String} [toolName=selectionTool] the tool you wish to select. Language neutral keys (listed in `toolKeys`) are preferred; ie. `selectionTool`, `handTool`, `zoomTool`, `orbitTool`, `panUnderCursorTool`, `dollyTool`, `rotationTool`, `panBehindTool`, `rectangleTool`, `cubeTool`, `penTool`, `textTool`, `brushTool`, `cloneTool`, `eraserTool`, `objectMatteTool`, `puppetTool`. The English name (ie. `Hand Tool`) and the name in the user's locale (ie. `Handwerkzeug`) are also accepted - whichever is passed is translated to the user's locale before UIA is searched.
      * @returns {null | Boolean}
      */
-    static selectTool(toolName := "Selection Tool") {
-        if !this.toolsMap.Has(toolName) {
+    static selectTool(toolName := "selectionTool") {
+        engName := this.__englishTool(toolName)
+        if engName = "" || !this.toolsMap.Has(engName) {
             errorLog(TargetError("Desired tool does not exist", -1, toolName))
             return null
         }
-        obj := this.isToolSelected(toolName, true)
+        obj := this.isToolSelected(engName, true)
         if obj.error
             return null
         if obj.selected
             return true
 
         ;// switching away from the Type tool: commit any text edit first otherwise AE will hard crash
-        if !InStr(toolName, "Type Tool") {
+        if !InStr(engName, "Type Tool") {
             try {
-                typeTool := obj.toolbarEl.FindElement({Type:50000, Name:"Type Tool", matchmode:"Substring"})
-                if typeTool.Value = "Selected" {
+                typeSelected := false
+                for typeName in this.__typeToolKeys {
+                    try typeTool := obj.toolbarEl.FindElement({Type:50000, Name:this.__localTool(typeName), matchmode:"Substring"})
+                    catch
+                        continue
+                    if typeTool.Value = "Selected" {
+                        typeSelected := true
+                        break
+                    }
+                }
+                if typeSelected {
                     obj.aeUIA.FindElement({Type: 50033, Name: "AE Composition"}).SetFocus()
                     sleep 25
                     SendInput("{NumpadEnter}")
@@ -1197,7 +1344,7 @@ class AE extends AdobeRemoteUXP {
      * @returns {Boolean}
      */
     static __busyWindows() {
-        busyWins := ["Save Project", "Save As", "Import File", "Import Multiple Files", "Import Adobe Premiere Project", "Select A Vanishing Point Exchange (.vpe) to Import", "New Placeholder", "Solid Settings", "Composition Settings", "Keyboard Shortcuts", "Preferences"]
+        busyWins := [this.windowLocale_SaveProj, this.windowLocale_SaveAs, this.windowLocale_ImportFile, this.windowLocale_ImportMulti, this.windowLocale_ImportPrem, this.windowLocale_ImportVanish, this.windowLocale_NewPlaceholder, this.windowLocale_SolidSettings, this.windowLocale_CompSettings, this.windowLocale_KbdShortcuts, this.windowLocale_Prefs, this.windowLocale_Open, this.windowLocale_OpenProj]
         for v in busyWins {
             if WinExist(v A_Space this.winTitle)
                 return true
@@ -1237,7 +1384,24 @@ class AE extends AdobeRemoteUXP {
     }
 
     __Delete() {
-        try WinEvent.Stop('Exist', "Save Project " this.exeTitle)
-        try WinEvent.Stop('Close', "Save Project " this.exeTitle)
+        try WinEvent.Stop('Exist', this.windowLocale_SaveProj A_Space this.exeTitle)
+        try WinEvent.Stop('Close', this.windowLocale_SaveProj A_Space this.exeTitle)
 	}
+}
+
+class aeDict extends AdobeDict {
+    ;// ====== `AdobeDict` configuration ======
+    static __app := "ae"
+
+    ;// ====== `AdobeDict` hooks ======
+    static __getDictDir()         => ptf.ProgFi "\Adobe\Adobe After Effects " SubStr(A_YYYY, 1, 2) SubStr(AE.currentSetVer, 1, 2) "\Support Files\Dictionaries\"
+    static __getWinTitle()        => AE.winTitle
+    static __getInstalledLocale() => AE.__getAELocale()
+    ;// the `en_US` dictionary is read from the backup copy rather than the AE install
+    static __getLocaleFile(locale) => locale = "en_US" ? ptf.Backups "\Adobe Backups\After Effects\Dictionary Files\after_effects_en_US.dat" : ""
+    static __getActiveLocale()    {
+        if VerCompare(ae.currentSetVer, "v27.1") >= 0
+            return AE.__remoteUXP('properties/getLocale')
+        return ae.__remoteCEP('getLocale')
+    }
 }

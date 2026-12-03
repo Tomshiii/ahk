@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to facilitate using UIA variables with Premiere Pro
  * @author tomshi
- * @date 2026/11/19
- * @version 3.2.5
+ * @date 2026/12/02
+ * @version 3.3.0
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -23,6 +23,10 @@
 ; }
 
 class premUIA_Values {
+    static __pn(key, en)  => premDict.loc(key, "zdictionary_PPRO_{locale}.dat", en)
+    static __tl(name, en) => premDict.loc("$$$/Premiere/Handlers/Tools/" name, "zdictionary_PPRO_{locale}.dat", en)
+
+    static __panels := ""
     /**
      * Panels tracked by this class.
      * Map key = UIA element name to search for.
@@ -31,17 +35,92 @@ class premUIA_Values {
      * `matchmode` - optional, eg "Substring" when the full name isn't static
      * `useParent` - optional, take the hwnd from the element's parent
      */
-    static panels := Map(
-        "Timeline",                 {key: "timelineWindow", type: 50033, useParent: true},
-        "Effect Controls",          {key: "effectControls", type: 50033},
-        "Effects",                  {key: "effectsWindow",  type: 50033},
-        "Program Monitor",          {key: "programMonitor", type: 50033},
-        "Source Monitor",           {key: "sourceMonitor",  type: 50033},
-        "Tools",                    {key: "toolsWindow",    type: 50033},
-        "Project:",                 {key: "projectsWindow", type: 50033, matchmode: "Substring"},
-        ; "PremiereRemote",           {key: "premRemote",     type: 50019},
-        "PremiereUnifiedHeaderTab", {key: "homeTab",        type: 50033}
-    )
+    static panels {
+        get {
+            if !this.__panels {
+                this.__panels := Map(
+                    this.__pn("$$$/Premiere/Handlers/Timeline/TimelineWindow", "Timeline"),
+                        {key: "timelineWindow", type: 50033, useParent: true},
+                    this.__pn("$$$/Premiere/Handlers/EffectControls/EffectControls", "Effect Controls"),
+                        {key: "effectControls", type: 50033},
+                    this.__pn("$$$/Premiere/Handlers/Effects/Effects", "Effects"),
+                        {key: "effectsWindow",  type: 50033},
+                    this.__pn("$$$/Premiere/Handlers/Monitor/ProgramMonitorWindowTitle", "Program Monitor"),
+                        {key: "programMonitor", type: 50033},
+                    this.__pn("$$$/Premiere/Handlers/Monitor/SourceMonitor", "Source Monitor"),
+                        {key: "sourceMonitor",  type: 50033},
+                    this.__pn("$$$/Premiere/Handlers/Tools/Tools", "Tools"),
+                        {key: "toolsWindow",    type: 50033},
+                    this.__pn("$$$/Premiere/DLG/ProjectSettingsDialog/ProjectSelector/ProjectSettingsSelector", "Project:"),
+                        {key: "projectsWindow", type: 50033, matchmode: "Substring"},
+                    "PremiereUnifiedHeaderTab", {key: "homeTab", type: 50033}
+                )
+            }
+            return this.__panels
+        }
+    }
+    static __toolsLocale := ""
+    static toolsLocale {
+        get {
+            if !this.__toolsLocale {
+                this.__toolsLocale := Map(
+                    "Pen Mask Tool",              this.__tl("BezierMaskTool", "Pen Mask Tool"),
+                    "Ellipse Mask Tool",          this.__tl("EllipseMaskTool", "Ellipse Mask Tool"),
+                    "Ellipse Tool",               this.__tl("EllipseShapeTool", "Ellipse Tool"),
+                    "Generative Extend Tool",     this.__tl("GenExtendTool", "Generative Extend Tool"),
+                    "HSL Mask Tool",              this.__tl("HSLMaskTool", "HSL Mask Tool"),
+                    "Hand Tool",                  this.__tl("HandTool", "Hand Tool"),
+                    "Invoking Object Selection Tool", this.__tl("InvokeObjectSelectionTool", "Invoking Object Selection Tool"),
+                    "Luminance Mask Tool",        this.__tl("LuminanceMaskTool", "Luminance Mask Tool"),
+                    "Object Mask Tool",           this.__tl("ObjectMaskTool", "Object Mask Tool"),
+                    "Pen Tool",                   this.__tl("PenTool", "Pen Tool"),
+                    "Polygon Tool",               this.__tl("PolygonShapeTool", "Polygon Tool"),
+                    "Generative Media Tool",      this.__tl("RangeSelectionTool", "Generative Media Tool"),
+                    "Rate Stretch Tool",          this.__tl("RateStretchTool", "Rate Stretch Tool"),
+                    "Razor Tool",                 this.__tl("RazorTool", "Razor Tool"),
+                    "Rectangle Mask Tool",        this.__tl("RectMaskTool", "Rectangle Mask Tool"),
+                    "Rectangle Tool",             this.__tl("RectShapeTool", "Rectangle Tool"),
+                    "Remix Tool",                 this.__tl("Remix", "Remix Tool"),
+                    "Ripple Edit Tool",           this.__tl("RippleEditTool", "Ripple Edit Tool"),
+                    "Rolling Edit Tool",          this.__tl("RollingEditTool", "Rolling Edit Tool"),
+                    "Selection Tool",             this.__tl("SelectionTool", "Selection Tool"),
+                    "Slide Tool",                 this.__tl("SlideTool", "Slide Tool"),
+                    "Slip Tool",                  this.__tl("SlipTool", "Slip Tool"),
+                    "Type Tool",                  this.__tl("TextTool", "Type Tool"),
+                    "Tools",                      this.__tl("Tools", "Tools"),
+                    "Track Select Backward Tool", this.__tl("TrackSelectBackwardTool", "Track Select Backward Tool"),
+                    "Track Select Forward Tool",  this.__tl("TrackSelectForwardTool", "Track Select Forward Tool"),
+                    "Vertical Type Tool",         this.__tl("VerticalTextTool", "Vertical Type Tool"),
+                    "Zoom Tool",                  this.__tl("ZoomTool", "Zoom Tool")
+                )
+            }
+            return this.__toolsLocale
+        }
+    }
+
+    static __tools := ""
+    static tools {
+        get {
+            if !this.__tools {
+                tl := this.toolsLocale
+                this.__tools := Map(
+                    "selectionTool",  tl["Selection Tool"],
+                    "trackForward",   [tl["Track Select Forward Tool"], tl["Track Select Backward Tool"]],
+                    "rippleEditTool", [tl["Ripple Edit Tool"], tl["Rolling Edit Tool"], tl["Rate Stretch Tool"], tl["Remix Tool"]],
+                    "razorTool",      tl["Razor Tool"],
+                    "slipTool",       [tl["Slip Tool"], tl["Slide Tool"]],
+                    "penTool",        tl["Pen Tool"],
+                    "rectangleTool",  [tl["Rectangle Tool"], tl["Ellipse Tool"], tl["Polygon Tool"]],
+                    "handTool",       [tl["Hand Tool"], tl["Zoom Tool"]],
+                    "textTool",       [tl["Type Tool"], tl["Vertical Type Tool"]],
+                    "genAITool",      [tl["Generative Media Tool"], tl["Generative Extend Tool"]],
+                    "maskTool", ["Tools.ObjectMask", "Tools.EllipseMask", "Tools.RectangleMask", "Tools.PenMask", "Tools.HSLMask", "Tools.LuminanceMask"]
+                )
+            }
+            return this.__tools
+        }
+    }
+
     static isRunning := false
     static beenSet   := false
 
@@ -83,22 +162,21 @@ class premUIA_Values {
     static resolveCooldown := 5000
     static __lastResolveTry := Map()
 
-    ;// Tools
-    static tools := Map(
-        "selectionTool", "Selection Tool",
-        "trackForward", ["Track Select Forward Tool", "Track Select Backward Tool"],
-        "rippleEditTool", ["Ripple Edit Tool", "Rolling Edit Tool", "Rate Stretch Tool", "Remix Tool"],
-        "razorTool", "Razor Tool",
-        "slipTool", ["Slip Tool", "Slide Tool"],
-        "penTool", "Pen Tool",
-        "rectangleTool", ["Rectangle Tool", "Ellipse Tool", "Polygon Tool"],
-        "handTool", ["Hand Tool", "Zoom Tool"],
-        "textTool", ["Type Tool", "Vertical Type Tool"],
-        "genAITool", ["Generative Media Tool", "Generative Extend Tool"],
-
-        ;// the object selection drop down pre 27.0 only contained `"Tools.ObjectSelectionLasso_18"`
-        "maskTool", ["Tools.ObjectMask", "Tools.EllipseMask", "Tools.RectangleMask", "Tools.PenMask", "Tools.HSLMask", "Tools.LuminanceMask"]
-    )
+    static __toolsRev := ""
+    /**
+     * Local tool name (as UIA reports it) -> English tool name. Returns the input unchanged if unknown.
+     */
+    static englishTool(localName) {
+        if !this.__toolsRev {
+            rev := Map()
+            rev.CaseSense := false
+            for en, loc in this.toolsLocale
+                if !rev.Has(loc) ; first wins if two tools share a local name
+                    rev[loc] := en
+            this.__toolsRev := rev
+        }
+        return this.__toolsRev.Get(localName, localName)
+    }
 
     /**
      * reverse lookup of `panels` by its `key` field.
@@ -321,7 +399,8 @@ class premUIA_Values {
     static __setAllPanes() {
         try {
             homeTab := this.AdobeEl.FindCachedElement({Type: 50033, Name: "PremiereUnifiedHeaderTab"})
-            edit    := homeTab.FindElement({Type: 50020, Name: "Edit"})
+            editName := premDict.loc("$$$/Premiere/Handlers/Tools/UnifiedHeader/EditMode", "zdictionary_PPRO_{locale}.dat", "Edit")
+            edit := homeTab.FindElement({Type: 50020, Name: editName})
         } catch {
             throw UnsetError("throw code:719")
         }
@@ -496,7 +575,8 @@ class premUIA_Values {
     /** clears the stored UIA elements/handles. Flags live on the shared object, see `__setShared()` */
     static wipe() {
         this.__locHook := 0
-        try CLSID_Objs.load("determineUIA").panesIntact := false
+        try CLSID_Objs.writeProp("prem", Map("__uxpOpen", false, "premDict_Locale", ""))
+        try CLSID_Objs.writeProp("determineUIA", Map("panesIntact", false))
         this.AdobeEl   := false
         this.UIA_Hwnd  := Map()
         this.allPanes  := Map()

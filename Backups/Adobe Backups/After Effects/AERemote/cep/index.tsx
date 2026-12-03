@@ -35,6 +35,10 @@ export const host = {
     return app.project.save();
   },
 
+  getLocale: function () {
+    return app.isoLanguage;
+  },
+
   applyEffectOnAllSelectedClips: function (effectName: string) {
     const comp = app.project.activeItem;
     if (!(comp && comp instanceof CompItem)) {

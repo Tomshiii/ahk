@@ -1,8 +1,8 @@
 /************************************************************************
  * @description a script to handle autosaving Premiere Pro & After Effects without requiring user interaction
  * @author tomshi
- * @date 2026/12/02
- * @version 2.3.10
+ * @date 2026/12/03
+ * @version 2.3.11
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -12,6 +12,7 @@
 #Include Classes\ptf.ahk
 #Include Classes\Editors\Premiere.ahk
 #Include Classes\Editors\Premiere_UIA.ahk
+#Include Classes\Editors\After Effects.ahk
 #Include Classes\switchTo.ahk
 #Include Classes\tool.ahk
 #Include Classes\block.ahk
@@ -296,7 +297,7 @@ class adobeAutoSave extends count {
         if !this.active
             return
         ;// let a running tick wind down / the save window close before resetting
-        if this.ticking || WinExist("Save Project ahk_exe " prem.exeTitle) {
+        if this.ticking || WinExist(prem.windowLocale_SaveProj A_Space "ahk_exe " prem.exeTitle) {
             SetTimer(this.restartFn, -500)
             return
         }
@@ -576,8 +577,8 @@ class adobeAutoSave extends count {
                         switchTo.Premiere()
                     if this.restartPlayback = false || this.userPlayback = false
                         return
-                    if WinExist("Save Project ahk_exe " this.origWindow) {
-                        if !WinWaitClose("Save Project ahk_exe " this.origWindow,, 5) {
+                    if WinExist(prem.windowLocale_SaveProj A_Space "ahk_exe " this.origWindow) {
+                        if !WinWaitClose(prem.windowLocale_SaveProj A_Space "ahk_exe " this.origWindow,, 5) {
                             errorLog(TimeoutError("Waiting for the Save window to close timed out"))
                             notifyExt.showIfNotExist("autosavewaitTimeout",, 'Waiting for the Save window to close timed out, playback may not be returned.', 'iconi',,, 'dur=3 show=Fade@250 hide=Fade@250 maxW=400 bdr=0x75aedc')
                             return
@@ -821,7 +822,7 @@ class adobeAutoSave extends count {
         ;// if AE is the active window, a normal save will be fine
         if this.origWindow = procName {
             AE.save()
-            if !WinWait("Save Project " editors.AE.winTitle,, 3) {
+            if !WinWait(ae.windowLocale_SaveProj A_Space editors.AE.winTitle,, 3) {
                 this.__stopSaveAsWatch(saveAsTitle)
                 block.Off()
                 errorLog(TimeoutError("Failed to wait for AE save window to appear"))
@@ -829,7 +830,7 @@ class adobeAutoSave extends count {
                 return
             }
             this.__stopSaveAsWatch(saveAsTitle)
-            WinWaitClose("Save Project " editors.AE.winTitle,, 3)
+            WinWaitClose(ae.windowLocale_SaveProj A_Space editors.AE.winTitle,, 3)
             block.Off()
             sleep 200
             return
@@ -853,7 +854,7 @@ class adobeAutoSave extends count {
         ;// ae isn't the active window here anyway so we should return inputs to the user
         block.Off()
 
-        WinWaitClose("Save Project " editors.AE.winTitle,, 3)
+        WinWaitClose(ae.windowLocale_SaveProj A_Space editors.AE.winTitle,, 3)
         if this.aeSaveBG = true {
             try {
                 ;// only move ae to the bottom if mocha is NOT open
@@ -893,7 +894,7 @@ class adobeAutoSave extends count {
     __resetAETrans() {
         try {
             Critical()
-            WinWaitClose("Save Project " editors.AE.winTitle) ;// this is necessary, you can't reset transparency of the main window if the save window is open
+            WinWaitClose(ae.windowLocale_SaveProj A_Space editors.AE.winTitle) ;// this is necessary, you can't reset transparency of the main window if the save window is open
             sleep 100
             WinSetTransparent(255, editors.AE.winTitle)
             Critical("Off")

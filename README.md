@@ -14,7 +14,7 @@ The roots of this repo were heavily inspired by [Taran (previous editor for LTT)
 > ***However*** do be aware that the dev branch **is** in active development and any number of bugs/issues may still be present as I continue to iron things out.
 
 > [!Caution]
-> A lot of code in this repo makes use of [UIA](https://github.com/Tomshiii/ahk/wiki/UIA) and amongst those code snippets there are tonnes of instances of hardcoded values that are assummed to be in english. If your installation of windows, or any relevant programs are in another language you may encounter issues.
+> A lot of code in this repo makes use of [UIA](https://github.com/Tomshiii/ahk/wiki/UIA) and amongst those code snippets there are tonnes of instances of hardcoded values that are assummed to be in english (more specifically `en_US`). If your installation of windows, or any relevant programs are in another language you may encounter issues. `AE`/`Premiere` functions should mostly work regardless, but I make no guarantees.
 
 ***
 
