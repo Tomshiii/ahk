@@ -25,3 +25,4 @@ This release brings along some basic localisation support for *most* `AE`/`Premi
 
 ## Other Changes
 - ❌ Removed and moved `..\Support Files\Mouse Stuff` => `tomshi-hotkeys` repo
+- ✏️ Added `toggle-hidden.ahk`/`toggle-hidden.ps1`
