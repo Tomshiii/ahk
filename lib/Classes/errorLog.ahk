@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to help debug errors by offering an easy solution to log any errors as they come in.
  * @author tomshi
- * @date 2026/08/13
- * @version 2.2.3
+ * @date 2026/12/06
+ * @version 2.2.4
  ***********************************************************************/
 ; { \\ #Includes
 #Include "%A_Appdata%\tomshi\lib"
@@ -74,8 +74,14 @@ class errorLog extends log {
         beginning := (IsSet(extraVar) && this.err.Extra != "") ? "``" this.err.Extra "``-- " : ""
 
         ;// check the dir
-        if !DirExist(ptf.ErrorLog)
-            DirCreate(ptf.ErrorLog)
+        if !DirExist(ptf.ErrorLog) {
+            try DirCreate(ptf.ErrorLog)
+            catch {
+                return
+            }
+        }
+        if DirExist(ptf.ErrorLog) != "D"
+            return
 
         ;// if a file for the day doesn't exist, create it and append the first start info
         if !FileExist(this.logLocation) {

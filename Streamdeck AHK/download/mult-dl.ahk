@@ -1,9 +1,9 @@
 /************************************************************************
  * @description a small gui to quickly download videos in multiple different ways
  * @author tomshi
- * @date 2026/11/14
+ * @date 2026/12/06
  ***********************************************************************/
-global currentVer := "1.5.4"
+global currentVer := "1.5.5"
 A_ScriptName := "Multi Download"
 preReqTitle := "Prerequisites Required"
 ;@Ahk2Exe-SetMainIcon E:\Github\ahk\Support Files\Icons\myscript.ico
@@ -342,7 +342,7 @@ class multiDL extends tomshiBasic {
         custFilePart   := (this["custFilePart"].value = "")   ? "" : this["custFilePart"].value
         yt := ytdlp()
         showDir := true
-        hidden := false
+        hidden  := false
         switch this.tabs.value {
             case 1: ;// multi
                 rows := this["list"].GetCount()
