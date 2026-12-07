@@ -2,8 +2,8 @@
  * @description A collection of functions that run on `My Scripts.ahk` Startup
  * @file Startup.ahk
  * @author tomshi
- * @date 2026/12/01
- * @version 1.9.22
+ * @date 2026/12/07
+ * @version 1.9.23
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -635,7 +635,17 @@ class Startup {
         submenuGUIS.Add("MsgBox Creator", (*) => Run(ptf.lib "\Other\MsgBoxCreator.ahk"))
         ; submenuGUIS.Add("Settings", (*) => settingsGUI())
         submenuGUIS.Add("Open UIA Script", (*) => Run(ptf.lib "\Other\UIA\UIA.ahk"))
-        submenuGUIS.Add("Thio's Windows Explorer Script Settings", (*) => ShowPathSelectorSettingsGUI())
+        submenuGUIS.Add("Thio's Windows Explorer Script Settings", (*) => __thioSett())
+        __thioSett(*) {
+            try thioSett := CLSID_Objs.loadProp("UserSettings", "Use_Thio_MButton")
+            catch {
+                return
+            }
+            if !thioSett
+                return
+            ex := ExplorerDialogPathSelector(unset, unset, false, false)
+            ex.ShowPathSelectorSettingsGUI()
+        }
         A_TrayMenu.Insert(startingVal "&", "GUIs", submenuGUIS)
         startingVal++
 
