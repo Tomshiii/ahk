@@ -2,7 +2,7 @@
  * @description a class to contain often used functions to quickly and easily access common ffmpeg commands
  * @author tomshi
  * @date 2026/11/05
- * @version 1.3.1
+ * @version 1.5.0
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -207,38 +207,134 @@ class ffmpeg {
      */
     all_XtoY(path := "A", from := "mkv", to := "mp4", frameRate := 60) {
         path := this.__setPath(path)
-        ;// audio - video; ffmpeg loop commands
-        ;// for %i in (*.mkv) do ffmpeg -i "%i" "%~ni.mp3"
-        ;// for %f in (*.mkv) do ffmpeg -i "%f" -map 0 -c copy "%~nf.mp4"
+        kind := "video"
         switch to {
-            case "mp3", "wav", "ogg":
-                command := Format('for %i in (*.{1}) do ffmpeg -i `"%i`" `"%~ni.{2}`"', from, to)
-                this.__runCommand(command, path.path)
-                this.__activateWindow(path.hwnd)
-                return
+            case "mp3", "wav", "ogg": kind := "audio"
             case "png", "jpg", "jpeg", "webp":
-                chkMagick := cmd.run(,,, "magick -version",, "Hide")
-                if chkMagick.exitCode != 0
+                kind := "image"
+                if cmd.run(,,, "magick -version",, "Hide").exitCode != 0
                     return
-                command := Format('for %i in (*.{1}) do magick `"%i`" `"%~ni.{2}`"', from, to)
-                this.__runCommand(command, path.path)
-                this.__activateWindow(path.hwnd)
-                return
-            default: ;// assumes video file
-                ;// attempt to determine framerate of all files in directory
-                fileArr := Map()
-                loop files path.path "\*." from, "F" {
-                    frameRT := (!fps := this.__determineFrameRate(A_LoopFileFullPath)) ? frameRate : fps
-                    fileArr.Set(A_LoopFileFullPath, frameRT)
-                }
-                ;// operate on all files in the map
-                for k, v in fileArr {
-                    outputPath := obj.SplitPath(k)
-                    command := Format('ffmpeg -i "{1}" -map 0 -c copy -video_track_timescale {3} "{2}"', k, outputPath.dir "\" outputPath.NameNoExt "." to, v)
-                    this.__runCommand(command, path.path)
-                }
-                this.__activateWindow(path.hwnd)
         }
+
+        ;// collect first, so the total is known and new files aren't picked up mid loop
+        fileList := []
+        loop files path.path "\*." from, "F"
+            fileList.Push(A_LoopFileFullPath)
+        if !total := fileList.Length
+            return
+
+        ;// the first notification shown sits at the bottom, so overall goes first
+        id := A_TickCount
+        opts := 'theme=Dark dur=0 dgc=0 show=Fade@250 hide=Fade@250 bdr=0x75aedc ts=12 tfo=norm maxW=300 prog=h15 w275 Range0-100 Smooth pad=,,10,10,12,12,,6 tag='
+        state := {job: 0, cancelFile: false, cancelAll: false}
+        cancel(which, *) {
+            state.%which% := true
+            if state.job
+                DllCall("TerminateJobObject", "Ptr", state.job, "UInt", 1)
+            try fileGui["msg"].text := "Cancelling..."
+        }
+        allGui  := Notify.Show("Overall progress (click to cancel all)", "...", 'C:\Windows\System32\imageres.dll|icon230',, cancel.Bind("cancelAll"), opts "ffmpegAll" id)
+        fileGui := Notify.Show("Converting " from " to " to " (click to skip)", "...", 'C:\Windows\System32\imageres.dll|icon98',, cancel.Bind("cancelFile"), opts "ffmpegFile" id)
+
+        duration := 0, done := 0, shown := -1, errText := ""
+        skipped := 0, cancelled := 0, failed := []
+
+        ;// updates both bars. pct is the progress of the current file
+        update(pct) {
+            overall := Floor((done + pct / 100) / total * 100)
+            try {
+                fileGui["prog"].value := pct
+                allGui["prog"].value  := overall
+                allGui["msg"].text    := Format("File {1} of {2} - {3}% overall", Min(done + 1, total), total, overall)
+            }
+        }
+        ;// receives each line of ffmpeg's output
+        onLine(line) {
+            if line = "progress=end" {
+                state.endedAt := A_TickCount
+                try fileGui["msg"].text := "Finishing up..."
+            }
+            if RegExMatch(line, "^out_time_us=(\d+)", &m) {
+                if duration > 0 && (pct := Min(99, Floor(m[1] / (duration * 1000000) * 100))) != shown
+                    update(shown := pct)
+            } else if !RegExMatch(line, "^\w+=")
+                errText .= line "`n"
+        }
+
+        for source in fileList {
+            if state.cancelAll
+                break
+            state.cancelFile := false
+            split := obj.SplitPath(source)
+            output := split.dir "\" split.NameNoExt "." to
+            name := split.NameNoExt "." from
+            label := StrLen(name) > 48 ? SubStr(name, 1, 30) "..." SubStr(name, -15) : name
+            try fileGui["msg"].text := StrReplace(label, "&", "&&")
+            shown := -1, errText := "", duration := 0
+            update(0)
+
+            ;// ffmpeg won't overwrite without asking, and nobody can answer a hidden prompt
+            if kind != "image" && FileExist(output) {
+                skipped++, done++
+                update(0)
+                continue
+            }
+
+            if kind = "image"
+                command := Format('magick "{1}" "{2}"', source, output)
+            else {
+                length := this.__getDuration(source)
+                duration := IsNumber(length) ? Number(length) : 0
+                args := ""
+                if kind = "video" {
+                    fps := this.__determineFrameRate(source)
+                    args := "-map 0 -c copy -video_track_timescale " (fps ? fps : frameRate)
+                }
+                command := Format('ffmpeg -nostdin -loglevel error -nostats -progress pipe:1 -i "{1}" {2} "{3}"', source, args, output)
+            }
+
+            existed := FileExist(output)
+            comm := cmd()
+            exitCode := comm.__runStream(command, onLine, state)
+            if exitCode != 0 {
+                if state.cancelFile || state.cancelAll
+                    cancelled++
+                else
+                    failed.Push(name)
+                ;// remove the partial file. A killed process can hold it for a moment, so retry
+                if !existed {
+                    loop 50 {
+                        if !FileExist(output)
+                            break
+                        try FileDelete(output)
+                        catch
+                            Sleep(100)
+                    }
+                }
+            }
+            if state.cancelAll
+                break
+            try fileGui["prog"].value := 100
+            done++
+            update(0)
+        }
+
+        Sleep(1000)
+        try Notify.Destroy("ffmpegFile" id, true)
+        try Notify.Destroy("ffmpegAll" id, true)
+        if state.cancelAll
+            this.doAlert := false ;// don't claim the process completed
+        if skipped || cancelled || failed.Length || state.cancelAll {
+            summary := (state.cancelAll ? "Stopped after " done " of " total " files`n" : "")
+                . cancelled " cancelled`n" skipped " skipped (output already exists)`n" failed.Length " failed"
+            for name in failed {
+                if A_Index > 5
+                    break
+                summary .= "`n" name
+            }
+            try notifyExt.showIfNotExist('convSummary' id,, summary,,,, "DUR=8 maxW=400")
+        }
+        this.__activateWindow(path.hwnd)
     }
 
     /**

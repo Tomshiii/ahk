@@ -4,6 +4,7 @@ This release brings along some basic localisation support for *most* `AE`/`Premi
 ## Functions
 - ✏️ Added `AdobeDict {`
     - `premDict {`/`aeDict {` both feed into this class
+- 📋 `ffmpeg().all_XtoY()` now shows `Notify` progress bars
 
 ### 📝 `prem {`
 - ✏️ Added `premDict {`

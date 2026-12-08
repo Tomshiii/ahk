@@ -2,8 +2,8 @@
  * @description a class to contain often used cmd functions
  * @file cmd.ahk
  * @author tomshi
- * @date 2026/12/01
- * @version 1.3.4
+ * @date 2026/12/08
+ * @version 1.3.5
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -220,5 +220,112 @@ class cmd {
         if doubleCheck = true {
             SetTimer((*) => explorer.selectFileInOpenWindow(fullpath, false), -1500)
         }
+    }
+
+    /**
+     * Runs a command hidden and passes each line of its output (stdout & stderr) to `onLine` as it arrives.
+     *
+     * @ai_disclosure this function is ai generated; this side of programming is unfortunately well outside my knowledge.
+     * @param {String} cmdLine the command to run. This is run directly, not through cmd.exe
+     * @param {Func} onLine the function to receive each line
+     * @param {Object} state `{job, cancelFile, cancelAll}` used to cancel the process
+     * @returns {Integer} the exit code, or `-1` if the process was cancelled before starting or couldn't be started
+     */
+    __runStream(cmdLine, onLine, state) {
+        state.endedAt := 0, state.forced := false
+        if state.cancelFile || state.cancelAll
+            return -1
+        hRead := 0, hWrite := 0, code := 0, avail := 0, got := 0
+        sa := Buffer(A_PtrSize * 3, 0)
+        NumPut("UInt", sa.Size, sa, 0)
+        NumPut("Int", 1, sa, A_PtrSize * 2)                      ; bInheritHandle
+        if !DllCall("CreatePipe", "Ptr*", &hRead, "Ptr*", &hWrite, "Ptr", sa, "UInt", 0)
+            return -1
+        DllCall("SetHandleInformation", "Ptr", hRead, "UInt", 1, "UInt", 0)   ; read end not inherited
+
+        x64 := (A_PtrSize = 8)
+        si := Buffer(x64 ? 104 : 68, 0)
+        NumPut("UInt", si.Size, si, 0)
+        NumPut("UInt", 0x100, si, x64 ? 60 : 44)                 ; STARTF_USESTDHANDLES
+        NumPut("Ptr", hWrite, si, x64 ? 88 : 60)                 ; hStdOutput
+        NumPut("Ptr", hWrite, si, x64 ? 96 : 64)                 ; hStdError
+        pi := Buffer(A_PtrSize * 2 + 8, 0)
+        cmdBuf := Buffer((StrLen(cmdLine) + 1) * 2, 0)
+        StrPut(cmdLine, cmdBuf)
+
+        ok := DllCall("CreateProcess", "Ptr", 0, "Ptr", cmdBuf, "Ptr", 0, "Ptr", 0, "Int", true
+            , "UInt", 0x08000004, "Ptr", 0, "Ptr", 0, "Ptr", si, "Ptr", pi)   ; CREATE_NO_WINDOW | CREATE_SUSPENDED
+        DllCall("CloseHandle", "Ptr", hWrite)
+        if !ok {
+            DllCall("CloseHandle", "Ptr", hRead)
+            return -1
+        }
+        hProc := NumGet(pi, 0, "Ptr")
+        hThread := NumGet(pi, A_PtrSize, "Ptr")
+
+        ;// a job also catches child processes (ie. chocolatey's ffmpeg shim starts the real ffmpeg)
+        job := DllCall("CreateJobObject", "Ptr", 0, "Ptr", 0, "Ptr")
+        info := Buffer(A_PtrSize = 8 ? 144 : 112, 0)             ; JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        NumPut("UInt", 0x2000, info, 16)                         ; JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        DllCall("SetInformationJobObject", "Ptr", job, "Int", 9, "Ptr", info, "UInt", info.Size)
+        DllCall("AssignProcessToJobObject", "Ptr", job, "Ptr", hProc)
+        state.job := job
+        if state.cancelFile || state.cancelAll                   ; clicked while starting up
+            DllCall("TerminateJobObject", "Ptr", job, "UInt", 1)
+        else
+            DllCall("ResumeThread", "Ptr", hThread)
+        DllCall("CloseHandle", "Ptr", hThread)
+
+        buf := Buffer(4096)
+        acc := Buffer(8192), accLen := 0
+        loop {
+            ;// ffmpeg has written the whole file but hasn't closed, so stop waiting on it
+            if state.endedAt && A_TickCount - state.endedAt > 7500 {
+                state.forced := true
+                DllCall("TerminateJobObject", "Ptr", job, "UInt", 0)
+                break
+            }
+            DllCall("PeekNamedPipe", "Ptr", hRead, "Ptr", 0, "UInt", 0, "Ptr", 0, "UInt*", &avail, "Ptr", 0)
+            if avail {
+                DllCall("ReadFile", "Ptr", hRead, "Ptr", buf, "UInt", Min(avail, buf.Size), "UInt*", &got, "Ptr", 0)
+                if accLen + got > acc.Size
+                    acc.Size := Max(acc.Size * 2, accLen + got)
+                DllCall("RtlMoveMemory", "Ptr", acc.Ptr + accLen, "Ptr", buf, "UPtr", got)
+                accLen += got
+
+                start := 0
+                loop accLen {
+                    i := A_Index - 1
+                    if NumGet(acc, i, "UChar") != 10
+                        continue
+                    if i > start
+                        onLine(RTrim(StrGet(acc.Ptr + start, i - start, "UTF-8"), "`r"))
+                    start := i + 1
+                }
+                if start > 0 {
+                    accLen -= start
+                    if accLen > 0
+                        DllCall("RtlMoveMemory", "Ptr", acc.Ptr, "Ptr", acc.Ptr + start, "UPtr", accLen)
+                }
+                continue
+            }
+            if DllCall("WaitForSingleObject", "Ptr", hProc, "UInt", 0) = 0 {
+                DllCall("PeekNamedPipe", "Ptr", hRead, "Ptr", 0, "UInt", 0, "Ptr", 0, "UInt*", &avail, "Ptr", 0)
+                if !avail
+                    break
+                continue
+            }
+            Sleep(40)
+        }
+        if accLen > 0
+            onLine(RTrim(StrGet(acc.Ptr, accLen, "UTF-8"), "`r`n"))
+        DllCall("GetExitCodeProcess", "Ptr", hProc, "UInt*", &code)
+        if state.forced
+            code := 0 ;// the output is complete, don't treat it as a failure
+        DllCall("CloseHandle", "Ptr", hProc)
+        DllCall("CloseHandle", "Ptr", hRead)
+        state.job := 0
+        DllCall("CloseHandle", "Ptr", job)
+        return code
     }
 }
