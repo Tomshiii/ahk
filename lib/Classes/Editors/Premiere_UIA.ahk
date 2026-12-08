@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to facilitate using UIA variables with Premiere Pro
  * @author tomshi
- * @date 2026/12/02
- * @version 3.3.0
+ * @date 2026/12/08
+ * @version 3.3.1
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -37,26 +37,44 @@ class premUIA_Values {
      */
     static panels {
         get {
-            if !this.__panels {
-                this.__panels := Map(
-                    this.__pn("$$$/Premiere/Handlers/Timeline/TimelineWindow", "Timeline"),
-                        {key: "timelineWindow", type: 50033, useParent: true},
-                    this.__pn("$$$/Premiere/Handlers/EffectControls/EffectControls", "Effect Controls"),
-                        {key: "effectControls", type: 50033},
-                    this.__pn("$$$/Premiere/Handlers/Effects/Effects", "Effects"),
-                        {key: "effectsWindow",  type: 50033},
-                    this.__pn("$$$/Premiere/Handlers/Monitor/ProgramMonitorWindowTitle", "Program Monitor"),
-                        {key: "programMonitor", type: 50033},
-                    this.__pn("$$$/Premiere/Handlers/Monitor/SourceMonitor", "Source Monitor"),
-                        {key: "sourceMonitor",  type: 50033},
-                    this.__pn("$$$/Premiere/Handlers/Tools/Tools", "Tools"),
-                        {key: "toolsWindow",    type: 50033},
-                    this.__pn("$$$/Premiere/DLG/ProjectSettingsDialog/ProjectSelector/ProjectSettingsSelector", "Project:"),
-                        {key: "projectsWindow", type: 50033, matchmode: "Substring"},
-                    "PremiereUnifiedHeaderTab", {key: "homeTab", type: 50033}
-                )
-            }
-            return this.__panels
+            if this.__panels
+                return this.__panels
+
+            ;// 27.1+ renamed the Project panel to a static, non-localised name
+            ;// older: "Project:<guid>:<n>" (localised, only the prefix is stable, so it needs Substring matching)
+            ver := ""
+            try ver := this.currentVer
+            verKnown := (ver is String) && ver != ""
+            newProjUI := verKnown && VerCompare(ver, "v27.1") >= 0
+
+            projName := newProjUI
+                ? "Project.ProjectView"
+                : this.__pn("$$$/Premiere/DLG/ProjectSettingsDialog/ProjectSelector/ProjectSettingsSelector", "Project:")
+            projOpts := newProjUI
+                ? {key: "projectsWindow", type: 50033}
+                : {key: "projectsWindow", type: 50033, matchmode: "Substring"}
+
+            panels := Map(
+                this.__pn("$$$/Premiere/Handlers/Timeline/TimelineWindow", "Timeline"),
+                    {key: "timelineWindow", type: 50033, useParent: true},
+                this.__pn("$$$/Premiere/Handlers/EffectControls/EffectControls", "Effect Controls"),
+                    {key: "effectControls", type: 50033},
+                this.__pn("$$$/Premiere/Handlers/Effects/Effects", "Effects"),
+                    {key: "effectsWindow",  type: 50033},
+                this.__pn("$$$/Premiere/Handlers/Monitor/ProgramMonitorWindowTitle", "Program Monitor"),
+                    {key: "programMonitor", type: 50033},
+                this.__pn("$$$/Premiere/Handlers/Monitor/SourceMonitor", "Source Monitor"),
+                    {key: "sourceMonitor",  type: 50033},
+                this.__pn("$$$/Premiere/Handlers/Tools/Tools", "Tools"),
+                    {key: "toolsWindow",    type: 50033},
+                projName, projOpts,
+                "PremiereUnifiedHeaderTab", {key: "homeTab", type: 50033}
+            )
+
+            ;// only cache once the version is known, otherwise a failed version lookup would lock in the old name
+            if verKnown
+                this.__panels := panels
+            return panels
         }
     }
     static __toolsLocale := ""

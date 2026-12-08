@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A script to facilitate retrieving and setting UIA values within `Core Functionality.ahk`
  * @author tomshi
- * @date 2026/12/03
- * @version 1.1.3
+ * @date 2026/12/09
+ * @version 1.1.4
  ***********************************************************************/
 #SingleInstance Ignore
 #Include "%A_Appdata%\tomshi\lib"
@@ -191,7 +191,7 @@ __onBareTitle(hWnd, *) {
 }
 
 __confirmBareTitle(hWnd) {
-    if WinExist(hWnd) && WinGetTitle(hWnd) == "Adobe Premiere"
+    if WinExist(hWnd) && (WinGetTitle(hWnd) == "Adobe Premiere" || WinGetTitle(hWnd) == "Adobe Premiere (Beta)")
         __doExit(premUIAobj)
 }
 ;}

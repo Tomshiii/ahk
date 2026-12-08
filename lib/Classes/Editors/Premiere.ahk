@@ -4,8 +4,8 @@
  * Functions are not guaranteed to work correctly on previous versions of Premiere. I make an effort to backport as much as I can, but as I only use one version of premiere I am unlikely to catch little niche issues. Please see the version number below to know which version of Premiere I am currently using for testing.
  * @premVer 27.0
  * @author tomshi
- * @date 2026/12/02
- * @version 2.8.0
+ * @date 2026/12/08
+ * @version 2.8.1
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -64,7 +64,8 @@
 class Prem extends AdobeRemoteUXP {
 
     static __New() {
-        if A_ScriptName = "Multi Download"
+        ignoreScripts := Map("Multi Download", true, "generateCCX.ahk", true, "replaceAndReset.ahk", true, "resetBuild.ahk", true, "install_PremiereRemoteUXP.ahk", true, "uninstall_PremiereRemoteUXP.ahk", true)
+        if ignoreScripts.has(A_ScriptName)
             return
         try this.UserSettings := CLSID_Objs.load("UserSettings")
         catch {
@@ -2054,10 +2055,18 @@ class Prem extends AdobeRemoteUXP {
                 if !t := premUIA_Values.getLivePanel('timelineWindow', uiaObj?)
                     return false
                 timelineUIA := t[1]
-                lastEntry   := timelineUIA.FindElement({Name:"UI_InteractiveControlView", Type: 50025}, 2, -1)
-                UIButt := lastEntry.FindElement({Name:"UI_Button", Type: 50000})
-                UIButt.Invoke()
-                return true
+                switch {
+                    case (VerCompare(this.currentSetVer, "27.1") >= 0):
+                        horizontalZoom := timelineUIA.FindElement({Name:"Timeline.HorizontalZoomBar", Type: 50025}, 2, -1)
+                        UIButt := horizontalZoom.FindElement({Name:"Timeline.HorizontalZoomBar.Begin", Type: 50000})
+                        UIButt.Invoke()
+                        return true
+                    case (VerCompare(this.currentSetVer, "27.1") < 0):
+                        lastEntry   := timelineUIA.FindElement({Name:"UI_InteractiveControlView", Type: 50025}, 2, -1)
+                        UIButt := lastEntry.FindElement({Name:"UI_Button", Type: 50000})
+                        UIButt.Invoke()
+                        return true
+                }
             }
             return false
         }
@@ -3339,15 +3348,27 @@ class Prem extends AdobeRemoteUXP {
         }
         children    := timelineUIA.Children
 
-        UIControlViews := UIA.Filter(children, IsValidICV)
-        if UIControlViews.Length < 2
-            return false
-        icvIndices := []
-        for v in UIControlViews
-            icvIndices.Push(v.Index)
-
-        audIndex    := icvIndices[1] + 1
-        bottomIndex := icvIndices[2]
+        switch {
+            case (VerCompare(this.currentSetVer, "27.1") >= 0):
+                vZoom := UIA.Filter(children, el => (el.Name = "Timeline.Tracks.Video.VerticalZoomBar" && el.type = 50025))
+                aZoom := UIA.Filter(children, el => (el.Name = "Timeline.Tracks.Audio.VerticalZoomBar" && el.type = 50025))
+                if !vZoom.Length || !aZoom.Length
+                    return false
+                vIdx := vZoom[1].Index
+                aIdx := aZoom[1].Index
+                audIndex    := vIdx + 1
+                bottomIndex := aIdx
+                icvIndices  := [vIdx, aIdx]
+            case (VerCompare(this.currentSetVer, "27.1") < 0):
+                UIControlViews := UIA.Filter(children, IsValidICV)
+                if UIControlViews.Length < 2
+                    return false
+                icvIndices := []
+                for v in UIControlViews
+                    icvIndices.Push(v.Index)
+                audIndex    := icvIndices[1] + 1
+                bottomIndex := icvIndices[2]
+        }
 
         return {indicies: icvIndices, children: children, audIndex: audIndex, bottomIndex: bottomIndex}
 
@@ -3363,6 +3384,15 @@ class Prem extends AdobeRemoteUXP {
         }
     }
 
+    /** finds the middle divider y by searching a small window below the video scrollbar, instead of assuming a fixed offset */
+    static __findMidDivider(barBottom, x, vORa) {
+        switch vORa {
+            case "v": r := this.__getPixelRegion(this.layerDivider, x, barBottom - 2, x, barBottom + 10,,, &rx, &ry)
+            case "a": r := this.__getPixelRegion(this.layerDivider, x, barBottom + 2, x, barBottom - 10,,, &rx, &ry, "BTLR")
+        }
+
+        return r.found ? ry : false
+    }
     /**
      * Determines the x/y pos of the middle divider using UIA
      * @param {VarRef} [] x/y values of middle divider + UIA middle index returned by `__retrieveAudLayerIndex()`
@@ -3376,10 +3406,17 @@ class Prem extends AdobeRemoteUXP {
             if !middleIndex := this.__retrieveAudLayerIndex(premUIA)
                 return false
 
-            adjustVal     := 3 ;// the pixel difference between the top/bottom of the scroll bar control & the middle divider bar. May change in future versions
+            switch { ;// the pixel difference between the top/bottom of the scroll bar control & the middle divider bar. May change in future versions
+                case (VerCompare(this.currentSetVer, "27.1") >= 0): adjustVal := 4
+                case (VerCompare(this.currentSetVer, "27.1") < 0):  adjustVal := 3
+            }
+            vBar := middleIndex.children[middleIndex.indicies[1]].Location
+            aBar := middleIndex.children[middleIndex.indicies[2]].Location
+            foundV := this.__findMidDivider(vBar.y + vBar.h, this.timelineRawX + 12, "v")
+            foundA := this.__findMidDivider(aBar.y, this.timelineRawX + 12, "a")
             midDivX       := timelineUIA.Location.x
-            midDivY       := middleIndex.children[middleIndex.indicies[1]].Location.y + middleIndex.children[middleIndex.indicies[1]].Location.h + adjustVal
-            midDivYBottom := middleIndex.children[middleIndex.indicies[2]].Location.y - adjustVal
+            midDivY       := foundV ? foundV : vBar.y + vBar.h + adjustVal
+            midDivYBottom := foundA ? foundA : aBar.y - adjustVal
             midIndex := middleIndex
         } catch {
             return false
@@ -3737,18 +3774,37 @@ $!WheelDown::
         }
 
         layer := getMovePos.Has("layer") ? getMovePos["layer"] : ""
-        switch {
-            case which = "mute" && layer = "vid": newX := getMovePos["visible"].x, newY := getMovePos["visible"].y
-            case which = "solo" && layer = "vid":
+        idx   := getMovePos.Has("index") ? getMovePos["index"] : 0
+
+        ;// video tracks have no solo, and their "mute" is the visibility toggle
+        btn := which
+        if layer = "vid" {
+            if which = "solo" {
                 block.Off()
                 return
-            default:
-                if !getMovePos.Has(which) {
-                    block.Off()
-                    return
-                }
-                newX := getMovePos[which].x, newY := getMovePos[which].y
+            }
+            if which = "mute"
+                btn := "visible"
         }
+
+        ;// preferred: invoke the UIA button directly. No mouse movement and works even if the button is clipped
+        el := ""
+        try el := this.__layerButtonEls[layer][idx][btn]
+        if IsObject(el) {
+            try {
+                el.Invoke()
+                block.Off()
+                return
+            }
+        }
+
+        ;// fallback (and the only path for target/source, which aren't UIA buttons): click the coordinates
+        if !getMovePos.Has(btn) {
+            block.Off()
+            return
+        }
+        newX := getMovePos[btn].x, newY := getMovePos[btn].y
+
         ;// the track may be partially visible, so every button is in the UIA tree even if this one is cut off by the timeline edge
         if newY < this.timelineYValue || newY > this.timelineYControl {
             block.Off()
@@ -3787,6 +3843,7 @@ $!WheelDown::
         this.__remoteUXP('shared/effectsUtils/setClipComponentParam',, "componentIndex=1", "paramIndex=1", "value=" String(scaleVal))
     }
 
+    static __layerButtonEls := Map()
     /**
      * determines the coordinates of all buttons for all audio/video layers
      * @param {Object} [mouseCoords=unset] pass in an `obj.MousePos()` mouse coordinates. If not provided, they will be retrieved within this function
@@ -3821,10 +3878,18 @@ $!WheelDown::
             return false
 
         origMouseCords := !IsSet(mouseCoords) ? obj.MousePos() : mouseCoords
-        mouseBounds := (IsObject(origMouseCords) && origMouseCords.HasProp("x") && origMouseCords.HasProp("y")) ? this.__getlayerTopBottom(origMouseCords, false,,,,,,,,, false) : false
+        mouseBounds := false
+        if IsObject(origMouseCords) && origMouseCords.HasProp("y")
+            && origMouseCords.y >= this.timelineYValue && origMouseCords.y <= this.timelineYControl {
+            bounds := this.__getSingleLayerBounds(origMouseCords.y)
+            if bounds != null && bounds
+                mouseBounds := bounds
+        }
 
-        aud := Map(), vid := Map()
-        A := Map("aud", aud, "vid", vid)
+        aud  := Map(), vid := Map()
+        A    := Map("aud", aud, "vid", vid)
+        els  := Map("aud", Map(), "vid", Map())   ;// live UIA buttons: els[layer][track][button]
+        tops := Map("aud", Map(), "vid", Map())   ;// top of each track's button row (fallback only)
         currentTrack := 0
         currentMid := 0
 
@@ -3890,9 +3955,16 @@ $!WheelDown::
                 currentTrack++
             }
             currentMap.Set(btnName, {x: loc.x+(loc.w//2), y: loc.y+(loc.h//2)})
+
+            if !els[currentLayer].Has(currentTrack)
+                els[currentLayer][currentTrack] := Map()
+            els[currentLayer][currentTrack][btnName] := child
+            if !tops[currentLayer].Has(currentTrack) || loc.y < tops[currentLayer][currentTrack]
+                tops[currentLayer][currentTrack] := loc.y
         }
         __flush()
 
+        this.__layerButtonEls := els
         return A
     }
 
@@ -3915,10 +3987,10 @@ $!WheelDown::
             return null
 
         if !IsSet(midDivY) || !midDivY {
-            if !this.__getlayerMid(, &midDivY)
+            if !this.__getlayerMid(, &midDivY, &midDivBot)
                 return null
         }
-        startPos := (vidOrAud = "aud") ? midDivY += 4 : midDivY
+        startPos := (vidOrAud = "aud") ? midDivBot : midDivY
         switch {
             case VerCompare(this.currentSetVer, "v26.3.2") <= 0: plus := 5
             case VerCompare(this.currentSetVer, "v26.5") >= 0:   plus := 12
@@ -5403,7 +5475,7 @@ $!WheelDown::
 
     /**
      * Determines if Premiere exists and a Project is open. Can optionally require Premiere to be the active window
-     * @param {Array} [additionalIgnore=[]] An of winTitle's to exist to also check if they exists. `mustBeActive` must be set to `true` for this parameter to do anything
+     * @param {Array} [additionalIgnore=[]] An array of winTitle's to also check if they exist. `mustBeActive` must be set to `true` for this parameter to do anything
      * @param {Boolean} [mustBeActive=false] Determines if Premiere must be active to return a `true` value. Defaults to `false`
      * @returns {Boolean}
      */

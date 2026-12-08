@@ -5,13 +5,20 @@ This release brings along some basic localisation support for *most* `AE`/`Premi
 - ✏️ Added `AdobeDict {`
     - `premDict {`/`aeDict {` both feed into this class
 - ✏️ Added `explorer {`; `toggleView()`, `cycleView()`, `goUp()`
+- ✅ Fixed `premUIA_Values {` failing to determine the `Project` window in Premiere v27.1
 - 📋 `ffmpeg().all_XtoY()` now shows `Notify` progress bars
 
 ### 📝 `prem {`
 - ✏️ Added `premDict {`
 - ✏️ Added `selectAllClipsAtCursor()`, `existsAndActive()`
-- ✅ Fixed `__focusTimeline()` not using UIA when it was supposed to
 - ✅ Fixed `getTimeline()` setting the `timelineYValue` a few pixels off
+- ✅ Fixed `__retrieveAudLayerIndex()` for compatibility with Premiere v27.1 after UIA changes
+- 📋 `__getlayerMid()` now uses `__getPixelRegion()` to more accurately determine values across different Premiere versions
+- 📋 `toggleLayerButtons()` will now call `Invoke()` on buttons when possible
+
+📍 `__focusTimeline()`
+- ✅ Fixed not using UIA when it was supposed to
+- ✅ Fixed function for compatibility with Premiere v27.1 after UIA changes
 
 ### 📝 `ae {`
 - ✏️ Added `aeDict {`
@@ -20,8 +27,8 @@ This release brings along some basic localisation support for *most* `AE`/`Premi
 ### 📝 `PremiereRemote`
 - ✏️ Added `custom/`; `selectAllClipsAtPlayhead()`, `checkTrackIsTargeted()`, `toggleTrackTargeted()`
 - ✅ Fixed `trackLocks/toggleTrackLocks()` using incorrect indexes
-- 📋 `addMatchedAdjustmentLayer()` can now add adjustment layers at the desired path if they don't already exist (in Premiere v27.1+)
-- 📋 Various functions now take into consideration locked tracks (in Premiere v27.1+)
+- 📋 `addMatchedAdjustmentLayer()` can now add adjustment layers at the desired path if they don't already exist *(in Premiere v27.1+)*
+- 📋 Various functions now take into consideration locked tracks *(in Premiere v27.1+)*
 
 ### 📝 `ptf {`
 - ✏️ Added `ProgCommon`, `ProgCommon32`, `UserProfile`
