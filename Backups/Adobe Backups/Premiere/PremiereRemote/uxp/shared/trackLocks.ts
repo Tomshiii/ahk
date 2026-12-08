@@ -84,8 +84,8 @@ export async function toggleTrackLocks(
 
     const tracks = (
         await Promise.all([
-            getTracks(sequence, "video", helpers.parseTrackList(video)),
-            getTracks(sequence, "audio", helpers.parseTrackList(audio)),
+            getTracks(sequence, "video", [...helpers.parseTrackList(video)].map((i) => i + 1)),
+            getTracks(sequence, "audio", [...helpers.parseTrackList(audio)].map((i) => i + 1)),
         ])
     )
         .flat()

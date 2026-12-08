@@ -1,5 +1,6 @@
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const ppro = require("premierepro") as premierepro;
+import * as helpers from "../helperfuncs";
 import type {
     premierepro,
     Project,
@@ -31,6 +32,7 @@ export interface SelectedVideoClip {
  * determines the first available free track.
  * Tracks are still checked in order (so we stop at the first free one instead of
  * reading the whole timeline), but the clips within each track are read in parallel.
+ * Locked tracks are never returned (27.1+).
  */
 export async function findFirstFreeTrack(
     getTrack: (index: number) => Promise<any>,
@@ -40,11 +42,13 @@ export async function findFirstFreeTrack(
     searchFrom: number = 0,
     ignoreTracks: Set<number> = new Set()
 ): Promise<FreeTrackResult> {
+    const checkLocks = await helpers.isPremVerAtLeast("27.1.0");
     for (let t = searchFrom; t < trackCount; t++) {
         if (ignoreTracks.has(t)) continue;
 
         const track = await getTrack(t);
         if (!track) continue; // can't verify it's free, so treat as occupied
+        if (checkLocks && track.locked) continue;
 
         const items = track.getTrackItems(ppro.Constants.TrackItemType.CLIP, false) ?? [];
         console.log(`track ${t}: ${items.length} items, ${items.filter((i: any) => i == null).length} null`);

@@ -17,7 +17,10 @@ This release brings along some basic localisation support for *most* `AE`/`Premi
 - ✏️ Added `existsAndActive()`, `__checkDialogueClass()`, `__busyWindows()`
 
 ### 📝 `PremiereRemote`
-- ✏️ Added `custom/selectAllClipsAtPlayhead`
+- ✏️ Added `custom/`; `selectAllClipsAtPlayhead()`/`checkTrackIsTargeted()`/`toggleTrackTargeted()`
+- ✅ Fixed `trackLocks/toggleTrackLocks()` using incorrect indexes
+- 📋 `addMatchedAdjustmentLayer()` can now add adjustment layers at the desired path if they don't already exist (in Premiere v27.1+)
+- 📋 Various functions now take into consideration locked tracks (in Premiere v27.1+)
 
 ### 📝 `ptf {`
 - ✏️ Added `ProgCommon`, `ProgCommon32`, `UserProfile`

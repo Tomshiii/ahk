@@ -1983,7 +1983,7 @@ export async function applyEffectSlotJSON(data: string): Promise<string> {
 }
 
 /**
- * adds adjustment layer above selected clips
+ * adds adjustment layer above selected clips. On 27.1+ it is created at the given path if it does not exist
  * @param {string} [adjustmentLayerPath] the bin path to the adjustment layer you wish to add above the selected clips
  * @param {boolean} [makeSelection] whether you wish for the newly added adjustment layer to become the selected clip
  * @returns {void}
@@ -2004,16 +2004,6 @@ export async function addMatchedAdjustmentLayer(adjustmentLayerPath: string, mak
         return;
     }
 
-    const [rawProjItem, editor] = await Promise.all([
-        helpers.projItemByPath(adjustmentLayerPath),
-        ppro.SequenceEditor.getEditor(sequence),
-    ]);
-    if (!rawProjItem) {
-        helpers.notify('Could not find adjustment layer at path: "' + adjustmentLayerPath + '"');
-        return;
-    }
-    const clipProjItem = await ppro.ClipProjectItem.cast(rawProjItem);
-
     // --- Gather selected clips per video track ---
     // Looping tracks and checking getIsSelected() per clip avoids having to
     // distinguish video vs audio items coming back from sequence.getSelection(),
@@ -2025,6 +2015,87 @@ export async function addMatchedAdjustmentLayer(adjustmentLayerPath: string, mak
         helpers.notify("No video clips are selected in the timeline.");
         return;
     }
+
+    // --- Find the adjustment layer, creating it if it doesn't exist (27.1+) ---
+    // Done after the selection check so nothing is created if there's nothing to cover.
+    let rawProjItem: any = await helpers.projItemByPath(adjustmentLayerPath);
+    if (!rawProjItem) {
+        if (!(await helpers.isPremVerAtLeast("27.1.0"))) {
+            helpers.notify('Could not find adjustment layer at path: "' + adjustmentLayerPath + '"');
+            return;
+        }
+
+        const parts = adjustmentLayerPath.split(/[\/\\]+/).filter(p => p);
+        const layerName = parts.pop();
+        if (!layerName) {
+            helpers.notify("No adjustment layer path was given.");
+            return;
+        }
+
+        // findOrCreateFolderPath only creates the last bin, so build the path one level at a time
+        const root = await project.getRootItem();
+        let folder = root;
+        for (let i = 1; i <= parts.length; i++) {
+            folder = await helpers.findOrCreateFolderPath(root, parts.slice(0, i).join("/"), true);
+            if (!folder) {
+                helpers.notify('Could not create bin: "' + parts.slice(0, i).join("/") + '"');
+                return;
+            }
+        }
+
+        // the new item lands in the root bin, so note what's there to identify it afterwards
+        const idsBefore = new Set(
+            await Promise.all((await root.getItems()).map(async (item) => (await item.getId()).toString()))
+        );
+
+        let created = false;
+        try {
+            project.lockedAccess(() => {
+                // ProjectActions isn't typed yet
+                const action = (ppro as any).ProjectActions.createAdjustmentLayerProjectItemAction(project);
+                created = project.executeTransaction((compoundAction) => {
+                    compoundAction.addAction(action);
+                }, "Create Adjustment Layer");
+            });
+        } catch (err) {
+            console.error(`Failed to create an adjustment layer: ${err}`);
+        }
+
+        if (created) {
+            await new Promise(resolve => setTimeout(resolve, 500));
+            for (const item of await root.getItems()) {
+                if (!idsBefore.has((await item.getId()).toString())) {
+                    rawProjItem = item;
+                    break;
+                }
+            }
+        }
+        if (!rawProjItem) {
+            helpers.notify("Failed to create an adjustment layer.");
+            return;
+        }
+
+        const labels: Record<string, number> = {
+            "_Assets/01_Other/_members": Constants.ProjectItemColorLabel.TAN,
+            "_Assets/01_Other/_colour_adjust layer": Constants.ProjectItemColorLabel.CERULEAN,
+            "_Assets/01_Other/_transform_adjust layer": Constants.ProjectItemColorLabel.CARIBBEAN,
+        };
+        const label = labels[[...parts, layerName].join("/")];
+        const newClip = await ppro.ClipProjectItem.cast(rawProjItem);
+
+        project.lockedAccess(() => {
+            project.executeTransaction((compoundAction) => {
+                compoundAction.addAction(newClip.createSetNameAction(layerName));
+                if (label !== undefined) compoundAction.addAction(newClip.createSetColorLabelAction(label));
+                if (parts.length > 0) compoundAction.addAction(root.createMoveItemAction(rawProjItem, folder));
+            }, "Set up Adjustment Layer");
+        });
+    }
+
+    const [clipProjItem, editor] = await Promise.all([
+        ppro.ClipProjectItem.cast(rawProjItem),
+        ppro.SequenceEditor.getEditor(sequence),
+    ]);
 
     // --- Compute overall time range + the highest (topmost) selected track ---
     // Comparisons/arithmetic use TickTime's own ticksNumber/subtract rather than
@@ -2351,6 +2422,18 @@ export async function nestSelectionReplaceNestedAudio(
     if (selectedVideoEntries.length === 0 && selectedAudioEntries.length === 0) {
         helpers.notify("No clips are selected in the timeline.");
         return;
+    }
+
+    if (await helpers.isPremVerAtLeast("27.1.0")) {
+        for (const [entries, isVideo] of [[selectedVideoEntries, true], [selectedAudioEntries, false]] as const) {
+            for (const entry of entries) {
+                const track: any = await (isVideo ? sequence.getVideoTrack(entry.trackIndex) : sequence.getAudioTrack(entry.trackIndex));
+                if (track.locked) {
+                    helpers.notify("Cannot nest: the selection includes a clip on a locked track.");
+                    return;
+                }
+            }
+        }
     }
 
     const haveVideo = selectedVideoEntries.length > 0;
@@ -2961,6 +3044,8 @@ export async function spreadSelectedClips(): Promise<void> {
     const keep: any[] = [];
     const used = { video: new Set<number>(), audio: new Set<number>() };
 
+    const checkLocks = await helpers.isPremVerAtLeast("27.1.0");
+
     // Plan both kinds first (reads only), so moves can't affect which tracks we think are free
     for (const isVideo of [true, false]) {
         const getTrack = (i: number) => (isVideo ? sequence.getVideoTrack(i) : sequence.getAudioTrack(i));
@@ -2970,6 +3055,7 @@ export async function spreadSelectedClips(): Promise<void> {
         let extra = 0; // new tracks needed beyond the current end
 
         for (const clip of selected) {
+            if (checkLocks && ((await getTrack(clip.trackIndex)) as any).locked) continue; // can't move off a locked track
             const onTrack = (await getTrack(clip.trackIndex)).getTrackItems(ppro.Constants.TrackItemType.CLIP, false);
             if (onTrack.length === 1 && !usedSet.has(clip.trackIndex)) {
                 usedSet.add(clip.trackIndex); // already alone
@@ -2983,7 +3069,7 @@ export async function spreadSelectedClips(): Promise<void> {
             moves.push({ isVideo, item: clip.item, start: clip.start, from: clip.trackIndex, to });
         }
     }
-    if (moves.length === 0 && keep.length === 0) return helpers.notify("No clips are selected.");
+    if (moves.length === 0 && keep.length === 0) return helpers.notify("No movable clips are selected.");
 
     await moveClipsToTracks(project, sequence, editor, moves, keep);
 }
@@ -3003,6 +3089,8 @@ export async function flattenSelectedClips(): Promise<void> {
     const moves: { isVideo: boolean; item: any; start: TickTime; from: number; to: number }[] = [];
     const keep: any[] = [];
 
+    const checkLocks = await helpers.isPremVerAtLeast("27.1.0");
+
     for (const isVideo of [true, false]) {
         const getTrack = (i: number) => (isVideo ? sequence.getVideoTrack(i) : sequence.getAudioTrack(i));
         const trackCount = await (isVideo ? sequence.getVideoTrackCount() : sequence.getAudioTrackCount());
@@ -3012,7 +3100,9 @@ export async function flattenSelectedClips(): Promise<void> {
 
         // Read every clip from the floor upward (including unselected ones) into an in-memory map
         const occupied: { item: any; start: TickTime; end: TickTime; selected: boolean; trackIndex: number }[][] = [];
+        const locked = new Set<number>();
         for (let t = floor; t < trackCount; t++) {
+            if (checkLocks && ((await getTrack(t)) as any).locked) locked.add(t);
             const items = (await getTrack(t)).getTrackItems(ppro.Constants.TrackItemType.CLIP, false) ?? [];
             occupied[t] = await Promise.all(items.map(async (item: any) => ({
                 item, trackIndex: t, selected: await item.getIsSelected(),
@@ -3021,14 +3111,14 @@ export async function flattenSelectedClips(): Promise<void> {
         }
 
         // Selected clips, earliest first
-        const clips = occupied.flat().filter((c) => c.selected);
+        const clips = occupied.flat().filter((c) => c.selected && !locked.has(c.trackIndex));
         clips.sort((a, b) => a.start.ticksNumber - b.start.ticksNumber);
 
         for (const clip of clips) {
             // Lowest track below the clip's own that has nothing overlapping it
             let to = -1;
             for (let t = floor; t < clip.trackIndex && to < 0; t++) {
-                if (!occupied[t].some((o) => o.start.ticksNumber < clip.end.ticksNumber && o.end.ticksNumber > clip.start.ticksNumber)) to = t;
+                if (!locked.has(t) && !occupied[t].some((o) => o.start.ticksNumber < clip.end.ticksNumber && o.end.ticksNumber > clip.start.ticksNumber)) to = t;
             }
             if (to < 0) { keep.push(clip.item); continue; }
             occupied[clip.trackIndex] = occupied[clip.trackIndex].filter((o) => o !== clip);
@@ -3036,7 +3126,97 @@ export async function flattenSelectedClips(): Promise<void> {
             moves.push({ isVideo, item: clip.item, start: clip.start, from: clip.trackIndex, to });
         }
     }
-    if (moves.length === 0 && keep.length === 0) return helpers.notify("No clips are selected.");
+    if (moves.length === 0 && keep.length === 0) return helpers.notify("No movable clips are selected.");
 
     await moveClipsToTracks(project, sequence, editor, moves, keep);
+}
+
+/**
+ * Returns whether the desired track(s) in the active sequence are targeted.
+ * @param tracks - comma delimited 1-based track numbers, e.g. "1,3"
+ * @param audioOrVideo - "audio" or "video". If unset, both are checked
+ * @returns a bool if exactly one track matched, else a json string e.g. {"aud":{"1":true},"vid":{"1":false}}. null if there is no active sequence or no track matched
+ * @version 27.1.0
+ */
+export async function checkTrackIsTargeted(tracks: string, audioOrVideo?: string): Promise<boolean | string | null> {
+    if (!(await helpers.isPremVerAtLeast("27.1.0"))) return "null_version_27.1";
+
+    const sequence = await common.getActiveSequence();
+    if (!sequence) return null;
+
+    const indexes = [...helpers.parseTrackList(tracks)]; // 0-based
+    const type = audioOrVideo?.trim().toLowerCase();
+    const result: { aud?: Record<number, boolean>; vid?: Record<number, boolean> } = {};
+    const states: boolean[] = [];
+
+    if (!type || type === "audio") {
+        const count = await sequence.getAudioTrackCount();
+        result.aud = {};
+        for (const i of indexes.filter((i) => i >= 0 && i < count)) {
+            const track: any = await sequence.getAudioTrack(i); // isTargeted isn't typed yet
+            states.push(result.aud[i + 1] = await track.isTargeted());
+        }
+    }
+
+    if (!type || type === "video") {
+        const count = await sequence.getVideoTrackCount();
+        result.vid = {};
+        for (const i of indexes.filter((i) => i >= 0 && i < count)) {
+            const track: any = await sequence.getVideoTrack(i);
+            states.push(result.vid[i + 1] = await track.isTargeted());
+        }
+    }
+
+    if (states.length === 0) return null;
+    return states.length === 1 ? states[0] : JSON.stringify(result);
+}
+
+
+/**
+ * Toggles the track targeting of the desired track(s) in one undoable transaction.
+ * @param tracks - comma delimited 1-based track numbers, e.g. "1,3"
+ * @param audioOrVideo - "audio" or "video". If unset, both are toggled
+ * @returns true if the target state was successfully applied
+ * @version 27.1.0
+ */
+export async function toggleTrackTargeted(tracks: string, audioOrVideo?: string): Promise<boolean | string> {
+    if (!(await helpers.isPremVerAtLeast("27.1.0"))) return "null_version_27.1";
+
+    const project = await ppro.Project.getActiveProject();
+    const sequence = await project?.getActiveSequence();
+    if (!project || !sequence) return false;
+
+    const indexes = [...helpers.parseTrackList(tracks)]; // 0-based
+    const type = audioOrVideo?.trim().toLowerCase();
+    const found: any[] = []; // targeting methods aren't typed yet
+
+    if (!type || type === "audio") {
+        const count = await sequence.getAudioTrackCount();
+        for (const i of indexes.filter((i) => i >= 0 && i < count)) {
+            found.push(await sequence.getAudioTrack(i));
+        }
+    }
+
+    if (!type || type === "video") {
+        const count = await sequence.getVideoTrackCount();
+        for (const i of indexes.filter((i) => i >= 0 && i < count)) {
+            found.push(await sequence.getVideoTrack(i));
+        }
+    }
+
+    if (found.length === 0) return false;
+
+    let success = false;
+    try {
+        project.lockedAccess(() => {
+            const actions = found.map((t) => t.createSetTargetedAction(!t.isTargeted()));
+            success = project.executeTransaction((compoundAction) => {
+                actions.forEach((a) => compoundAction.addAction(a));
+            }, "Toggle Track Targeting");
+        });
+    } catch (err) {
+        console.error(`Toggle track targeting failed: ${err}`);
+    }
+
+    return success;
 }
