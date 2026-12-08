@@ -1,8 +1,8 @@
 /************************************************************************
  * @description
  * @author tomshi
- * @date 2026/09/08
- * @version 1.1.5
+ * @date 2026/12/08
+ * @version 1.1.6
  ***********************************************************************/
 ; { \\ #Includes
 #Include "%A_Appdata%\tomshi\lib"
@@ -38,6 +38,97 @@ class explorer {
         }
         try currentEl  := (getActive = true) ? explorerEl.GetConditionPath(UIA.GetFocusedElement()) : ""
         return {uiaElement: explorerEl, activeElement: currentEl ?? ""}
+    }
+
+    /**
+     * Uses COM to toggle between the `Details` view and the `Large Icons` view
+     * @param {Integer} [hwnd=WinExist("A")] the Explorer window to operate on (its active tab). Defaults to the active window
+     * @returns {Boolean}
+     */
+    static toggleView(hwnd := WinExist("A")) {
+        static FVM_ICON := 1, FVM_DETAILS := 4
+
+        if !(tab := this.getTab(hwnd))
+            return false
+        doc := tab.comObj.Document
+
+        if (doc.CurrentViewMode = FVM_DETAILS) {
+            doc.CurrentViewMode := FVM_ICON
+            doc.IconSize := 96  ; large icons
+        } else {
+            doc.CurrentViewMode := FVM_DETAILS
+        }
+        return true
+    }
+
+    /**
+     * Uses COM to cycle between all explorer view options.
+     * @param {Integer} [hwnd=WinExist("A")] the Explorer window to operate on (its active tab). Defaults to the active window
+     * @param {Integer} [step=1] how many steps up/down the list you wish to travel. ie; `-1`/`1`
+     * @param {Boolean} [showTooltip=true] whether to show the newly set view mode as a tooltip
+     * @returns {Boolean}
+     */
+    static cycleView(hwnd := WinExist("A"), step := 1, showTooltip := true) {
+        ; [name, view mode, icon size] - remove or reorder to taste
+        static views := [
+            ["Details",           4, 16],
+            ["List",              3, 16],
+            ["Tiles",             6, 48],
+            ["Content",           8, 32],
+            ["Small icons",       1, 16],
+            ["Medium icons",      1, 48],
+            ["Large icons",       1, 96],
+            ["Extra large icons", 1, 256]
+        ]
+
+        if !(tab := this.getTab(hwnd))
+            return false
+        doc := tab.comObj.Document
+        mode := doc.CurrentViewMode
+        size := doc.IconSize
+
+        ; find the current view (icon size only matters for the icon views)
+        current := 0
+        for i, v in views {
+            if (v[2] = mode && (mode != 1 || v[3] = size)) {
+                current := i
+                break
+            }
+        }
+
+        next := Mod(current - 1 + step + views.Length, views.Length) + 1
+        doc.CurrentViewMode := views[next][2]
+        doc.IconSize := views[next][3]
+        if showTooltip
+            tool.Cust(views[next][1], 2.0,,, 9)
+        return true
+    }
+
+    /**
+     * Uses COM to emulate native explorer <kbd>Alt + Up</kbd> functionality
+     * @param {Integer} [hwnd=WinExist("A")] the Explorer window to operate on (its active tab). Defaults to the active window
+     * @returns {Boolean}
+     */
+    static goUp(hwnd := WinExist("A")) {
+        if !(tab := this.getTab(hwnd))
+            return false
+        path := tab.path
+        ; only handle real filesystem paths (skips ::{GUID} virtual folders)
+        if !RegExMatch(path, "^[A-Za-z]:\\")
+            return false
+        ; already at a drive root (C: or C:\)
+        if RegExMatch(path, "^[A-Za-z]:\\?$")
+            return false
+        SplitPath(path,, &parentDir)
+        ; the parent of C:\foo comes back as "C:", which Windows treats as the
+        ; drive's *current* directory, so restore the trailing backslash
+        if RegExMatch(parentDir, "^[A-Za-z]:$")
+            parentDir .= "\"
+        try {
+            tab.comObj.Navigate2(parentDir)
+            return true
+        }
+        return false
     }
 
     /**
@@ -98,24 +189,25 @@ class explorer {
         }
 
     /**
-     * A function to click the "Cancel search" button that appears in windows 1
+     * A function to click the "Cancel search" button that appears in windows 11
      * @returns {Object | null} [uiaElement, activeAutoID] returns an object. Returns `false` on failure or `null` if the window title cannot be determined or if creating a UIA element fails
      */
     static cancelSearch() {
         if !currWin := WinGet.Title()
             return null
+        activeTab := this.getTab(WinExist(currWin))
         if !InStr(currWin, "Search Results in") {
             return false
         }
         try explorerEl := this.__createUIAelement(currWin, true)
         catch {
-            SendInput("{Browser_Back}")
+            try activeTab.comObj.GoBack()
             return null
         }
         autoID := this.__getUIAautoID(explorerEl)
         try cancelButt := explorerEl.uiaElement.FindElement({Type:50000, Name:"Close search", ClassName:"AppBarButton"}).Click()
         catch {
-            SendInput("{Browser_Back}")
+            try activeTab.comObj.GoBack()
             return null
         }
         return {uiaElement: explorerEl.uiaElement, activeAutoID: autoID}

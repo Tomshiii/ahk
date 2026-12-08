@@ -3,8 +3,8 @@
  * Functions are not guaranteed to work correctly on previous versions of AE. Please see the version number below to know which version of AE I am currently using for testing.
  * @aeVer 27.0
  * @author tomshi
- * @date 2026/12/03
- * @version 1.8.0
+ * @date 2026/12/08
+ * @version 1.8.1
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -359,6 +359,7 @@ class AE extends AdobeRemoteUXP {
             windowLocale_Prefs:          {location: "$$$/AE/Dialog/PrefsDialog",                     file: "after_effects_{locale}.dat", default: "Preferences"},
             windowLocale_Open:           {location: "$$$/AE/MenuID/0239/Open_4046",                  file: "after_effects_{locale}.dat", default: "Open"},
             windowLocale_OpenProj:       {location: "$$$/AE/Egg/Dialog/Progress/ProjectLoad/Title",  file: "after_effects_{locale}.dat", default: "Open Project"},
+            windowLocale_ObjMatte:       {location: "$$$/AE/Coachmark/RotobrushTool/Title",          file: "after_effects_{locale}.dat", default: "Object Matte"},
 
             ;// buttons
             buttLocale_Fit:              {location: "$$$/AE/ItemButtonBar/MagnificationPopup/Fit",        file: "after_effects_{locale}.dat", default: "Fit"},
@@ -1344,7 +1345,7 @@ class AE extends AdobeRemoteUXP {
      * @returns {Boolean}
      */
     static __busyWindows() {
-        busyWins := [this.windowLocale_SaveProj, this.windowLocale_SaveAs, this.windowLocale_ImportFile, this.windowLocale_ImportMulti, this.windowLocale_ImportPrem, this.windowLocale_ImportVanish, this.windowLocale_NewPlaceholder, this.windowLocale_SolidSettings, this.windowLocale_CompSettings, this.windowLocale_KbdShortcuts, this.windowLocale_Prefs, this.windowLocale_Open, this.windowLocale_OpenProj]
+        busyWins := [this.windowLocale_SaveProj, this.windowLocale_SaveAs, this.windowLocale_ImportFile, this.windowLocale_ImportMulti, this.windowLocale_ImportPrem, this.windowLocale_ImportVanish, this.windowLocale_NewPlaceholder, this.windowLocale_SolidSettings, this.windowLocale_CompSettings, this.windowLocale_KbdShortcuts, this.windowLocale_Prefs, this.windowLocale_Open, this.windowLocale_OpenProj, this.windowLocale_ObjMatte]
         for v in busyWins {
             if WinExist(v A_Space this.winTitle)
                 return true

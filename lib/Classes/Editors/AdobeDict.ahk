@@ -7,13 +7,14 @@
  *
  * Derived classes are expected to declare their own `__app` & override the hooks below.
  * @author tomshi
- * @date 2026/12/03
- * @version 1.0.0
+ * @date 2026/12/08
+ * @version 1.0.1
  ***********************************************************************/
 ; { \\ #Includes
 #Include '%A_Appdata%\tomshi\lib'
 #Include Classes\ptf.ahk
 #Include Classes\CLSID_Objs.ahk
+#Include Classes\errorLog.ahk
 ; }
 
 class AdobeDict {
@@ -112,6 +113,7 @@ class AdobeDict {
                 return stripAccel ? this.__stripAccel(val) : val
             }
         }
+        errorLog(TargetError("Failed to determine local string. Using default: " default, -2), key)
         return default
     }
 

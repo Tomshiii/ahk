@@ -2,8 +2,8 @@
  * @description my version of the `HotkeylessAHK` file
  * @link https://github.com/sebinside/HotkeylessAHK
  * @author sebinside, tomshi
- * @date 2026/12/03
- * @version 1.1.29
+ * @date 2026/12/08
+ * @version 1.1.30
  ***********************************************************************/
 
 #Requires AutoHotkey v2.0
@@ -69,7 +69,7 @@ Class CustomFunctions {
     organiseProj(ignore := "")                               => (OtherFuncs.orgProj(ignore))
     setupProject()                                           => OtherFuncs.setupProject()
     setupMusicTracks(audioType := "Standard")                => OtherFuncs.setupMusicTracks(audioType)
-    attachMissingProxies()                                  => (OtherFuncs.attachMissingProxies())
+    attachMissingProxies()                                   => (OtherFuncs.attachMissingProxies())
 
     reclone_syncDir(which)                                   => (Run(ptf.rootDir "\Streamdeck AHK\rclone\syncDir.ahk " which))
     closeExplorer()                                          => (ProcessClose("explorer.exe"))
@@ -271,10 +271,18 @@ class OtherFuncs {
 
     /** determine if any operations are occurring, then attach any missing proxies */
     static attachMissingProxies() {
+        notifyExt.showIfNotExist('attachProxiesCheck',, "Checking if operations are currently occurring...")
         op := prem.isOperating()
-        if op = null || op = true
+        if op = null || op = true {
+            notifyExt.deleteIfExist('attachProxiesCheck',, 0)
+            notifyExt.showIfNotExist('attachProxiesFail',, "Operations are occurring or status could not be determined...",,,, "DUR=5 bdr=red")
             return
+        }
+        notifyExt.deleteIfExist('attachProxiesCheck')
+        notifyExt.showIfNotExist('attachProxiesAttaching',, "Proxies are being attached. This may take a while...")
         prem.__remoteUXP('custom/attachMissingProxies', true)
+        notifyExt.deleteIfExist('attachProxiesAttaching',, 0)
+        notifyExt.showIfNotExist('attachProxiesDone',, "Proxies successfully attached.",,,, "DUR=5")
         return
     }
 }
