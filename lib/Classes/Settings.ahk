@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to create & interact with `settings.ini`
  * @author tomshi
- * @date 2026/11/19
- * @version 1.5.3
+ * @date 2026/12/09
+ * @version 1.5.4
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -66,7 +66,7 @@ class UserPref {
         "checklist_hotkeys", "true", "checklist_tooltip", "true", "checklist_wait", "false",
         "tooltip", "true", "disc_disable_autoreply", "true", "adobeExeOverride", "true",
         "Use_Thio_MButton", "false", "Use_MButton", "true",
-        "Set_UIA_on_reload", "true", "Remote_show_Icon", "true", "Remote_ignore_uxp", "false",
+        "Set_UIA_on_reload", "true", "Remote_show_Icon", "true", "Remote_ignore_uxp", "false", "autosave_ae_bg_save", "true",
 
         ;// [Adjust]
         "adobe_GB", 100, "adobe_FS", 2,
@@ -324,6 +324,7 @@ class UserPref {
         autosave check mouse={}
         autosave always save={}
         autosave restart playback={}
+        autosave ae bg save={}
         tooltip={}
         checklist hotkeys={}
         checklist tooltip={}

@@ -102,6 +102,13 @@
 
   "________newSection": " autosave",
 
+  "autosaveAeBgSave": {
+    "title": "`autosave.ahk` AE BG Save",
+    "tooltip": {
+      "true": "`autosave.ahk` will move AE to the background before saving\nMay help with AE stealing window focus",
+      "false": "`autosave.ahk` will not move AE before saving"
+    }
+  },
   "autosaveAlwaysSave": {
     "title": "`autosave.ahk` Always Save",
     "tooltip": {

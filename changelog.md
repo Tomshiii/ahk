@@ -5,6 +5,8 @@ This release brings along some basic localisation support for *most* `AE`/`Premi
 - ✏️ Added `AdobeDict {`
     - `premDict {`/`aeDict {` both feed into this class
 - ✏️ Added `explorer {`; `toggleView()`, `cycleView()`, `goUp()`
+- ✏️ Add setting `autosave_ae_bg_save` to choose whether `autosave.ahk` saves `After Effects` in the background
+    - Adjustable in `settingsGUI()`
 - ✅ Fixed `premUIA_Values {` failing to determine the `Project` window in Premiere v27.1
 - 📋 `ffmpeg().all_XtoY()` now shows `Notify` progress bars
 

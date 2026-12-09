@@ -1,8 +1,8 @@
 /************************************************************************
  * @description a script to handle autosaving Premiere Pro & After Effects without requiring user interaction
  * @author tomshi
- * @date 2026/12/03
- * @version 2.3.11
+ * @date 2026/12/09
+ * @version 2.3.12
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -71,7 +71,7 @@ class adobeAutoSave extends count {
         try {
             ; this.premUIA.initialise(false) ;// don't do this or every reload it'll force attempt trying to set them
             ;// attempt to grab user settings
-            user_props_list := ["autosave_MIN", "autosave_beep", "autosave_check_mouse", "autosave_save_override", "autosave_always_save", "autosave_restart_playback"]
+            user_props_list := ["autosave_MIN", "autosave_beep", "autosave_check_mouse", "autosave_save_override", "autosave_always_save", "autosave_restart_playback", "autosave_ae_bg_save"]
             userPros := CLSID_Objs.loadProp("UserSettings", user_props_list)
             this.ms              := (userPros["autosave_MIN"] * 60000)
             this.beep            := userPros["autosave_beep"]
@@ -79,6 +79,7 @@ class adobeAutoSave extends count {
             this.saveOverride    := userPros["autosave_save_override"]
             this.alwaysSave      := userPros["autosave_always_save"]
             this.restartPlayback := userPros["autosave_restart_playback"]
+            this.aeBGsave        := userPros["autosave_ae_bg_save"]
         }
         ;// might throw if unset
         try this.movePlayhead := InStr(ksa.prem.playheadtoCursor, "{") && InStr(ksa.prem.playheadtoCursor, "}") ? LTrim(RTrim(ksa.prem.playheadtoCursor, "}"), "{") : ksa.prem.playheadtoCursor
@@ -117,7 +118,7 @@ class adobeAutoSave extends count {
     resetingSave  := false
     restartPlayback := false
     premRemoteSave := true
-    aeSaveBG      := true
+    aeBGsave      := true
 
     rClickPrem    := ""
     rClickMove    := ""
@@ -769,7 +770,7 @@ class adobeAutoSave extends count {
             return
 
         ;// checking for save dialogue box
-        if !this.__checkDialogueClass("AfterFX") {
+        if !this.__checkDialogueClass("AfterFX") || ae.__busyWindows() {
             notifyExt.showIfNotExist("autosaveaeBusy",, 'AE appears to be busy, cancelling save attempt...', 'iconi',,, 'dur=2 show=Fade@250 hide=Fade@250 maxW=400 bdr=0x75aedc')
             return
         }
@@ -803,36 +804,38 @@ class adobeAutoSave extends count {
         try procName := WinGetProcessName(this.aeWindow.winTitle), procClass := WinGetClass(this.aeWindow.wintitle), procClassIsAE := RegExMatch(procClass, "^AE_CApplication_\d{2}(\.\d+)*$")
         catch {
             ;// ae may have crashed
-            this.__stopSaveAsWatch(saveAsTitle)
             block.Off()
+            this.__stopSaveAsWatch(saveAsTitle)
             this.__resetAETrans()
             return
         }
         checkAgain := this.__checkDialogueClass("AfterFX")
         if ((procName = "AfterFX.exe" || procName = "AfterFX (Beta).exe") && (procClassIsAE != true)) || !checkAgain {
             ;// ae may be busy
-            this.__stopSaveAsWatch(saveAsTitle)
             block.Off()
+            this.__stopSaveAsWatch(saveAsTitle)
             this.__resetAETrans()
             errorLog(TargetError("After Effects may be busy, aborting save attempt", -1))
             notifyExt.showIfNotExist("autosaveaeBusier",, 'After Effects is potentially busy and the save attempt was aborted', 'iconi',,, 'dur=2 show=Fade@250 hide=Fade@250 maxW=400 bdr=0x75aedc')
             return
         }
 
-        ;// if AE is the active window, a normal save will be fine
-        if this.origWindow = procName {
-            AE.save()
-            if !WinWait(ae.windowLocale_SaveProj A_Space editors.AE.winTitle,, 3) {
-                this.__stopSaveAsWatch(saveAsTitle)
+        __aeSaveCheck(saveAttempt) {
+            if (aeSaveAttempt = true || aeSaveAttempt = "timeout" || aeSaveAttempt = "busy") {
                 block.Off()
-                errorLog(TimeoutError("Failed to wait for AE save window to appear"))
-                notifyExt.showIfNotExist("autosaveaeBusier",, 'After Effects is potentially busy and the save attempt was aborted', 'iconi',,, 'dur=2 show=Fade@250 hide=Fade@250 maxW=400 bdr=0x75aedc')
-                return
+                this.__stopSaveAsWatch(saveAsTitle)
+                this.__resetAETrans()
+                sleep 500
+                SetTimer((*) => (notifyExt.deleteIfExist("autosaveaeSaveAttempt",, 0)), -500)
+                return true
             }
-            this.__stopSaveAsWatch(saveAsTitle)
-            WinWaitClose(ae.windowLocale_SaveProj A_Space editors.AE.winTitle,, 3)
+            return false
+        }
+        if !this.aeBGsave {
+            ae.save()
             block.Off()
-            sleep 200
+            this.__stopSaveAsWatch(saveAsTitle)
+            this.__resetAETrans()
             return
         }
 
@@ -840,11 +843,17 @@ class adobeAutoSave extends count {
         ;// so we have to work around that
         try {
             checkStuck()
-            if this.aeSaveBG = true
+            if this.aeBGsave = true && (this.origWindow != procName)
                 WinSetTransparent(0, editors.AE.winTitle)
             ;// if the user manually saves inbetween grabbing the title and this timer attempting to save
             ;// this part will throw if it's not inside a try block
-            AE.save()
+            aeSaveAttempt := ae.save()
+            if __aeSaveCheck(aeSaveAttempt) {
+                block.Off()
+                this.__stopSaveAsWatch(saveAsTitle)
+                this.__resetAETrans()
+                return
+            }
         } catch {
             block.Off()
             this.__stopSaveAsWatch(saveAsTitle)
@@ -854,11 +863,11 @@ class adobeAutoSave extends count {
         ;// ae isn't the active window here anyway so we should return inputs to the user
         block.Off()
 
-        WinWaitClose(ae.windowLocale_SaveProj A_Space editors.AE.winTitle,, 3)
-        if this.aeSaveBG = true {
+        ; WinWaitClose(ae.windowLocale_SaveProj A_Space editors.AE.winTitle,, 3)
+        if this.aeBGsave = true {
             try {
                 ;// only move ae to the bottom if mocha is NOT open
-                if !WinExist("ahk_exe mocha4ae_adobe.exe")
+                if !WinExist("ahk_exe mocha4ae_adobe.exe") && (this.origWindow != procName)
                     WinMoveBottom(editors.AE.winTitle)
             }
         }
@@ -892,6 +901,8 @@ class adobeAutoSave extends count {
 
     /** reset after effects window transparency */
     __resetAETrans() {
+        if !this.aeBGsave
+            return
         try {
             Critical()
             WinWaitClose(ae.windowLocale_SaveProj A_Space editors.AE.winTitle) ;// this is necessary, you can't reset transparency of the main window if the save window is open

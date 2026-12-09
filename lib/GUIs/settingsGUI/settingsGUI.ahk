@@ -1,7 +1,7 @@
 /************************************************************************
  * @author tomshi
- * @date 2026/11/11
- * @version 2.4.24
+ * @date 2026/12/09
+ * @version 2.4.25
  ***********************************************************************/
 ; { \\ #Includes
 #Include '%A_Appdata%\tomshi\lib'
@@ -239,8 +239,12 @@ settingsGUI()
     ;----------------------------------------------------------------------------------------------------------------------------------
     ;//! script checkboxes
 
+    ;// autosave ae bg save
+    settingsGUI.AddCheckbox("vautosaveAeBgSave Checked" UserSettings.autosave_ae_bg_save " xs+230 ys Section", setJSON.autosaveAeBgSave.title).OnEvent("Click", toggle.Bind("autosave_ae_bg_save", "autosave", ""))
+    settingsGUI["autosaveAeBgSave"].ToolTip := (UserSettings.autosave_ae_bg_save = true) ? setJSON.autosaveAeBgSave.tooltip.true : setJSON.autosaveAeBgSave.tooltip.false
+
     ;// autosave always save
-    settingsGUI.AddCheckbox("vautosaveAlwaysSave Checked" UserSettings.autosave_always_save " xs+230 ys Section", setJSON.autosaveAlwaysSave.title).OnEvent("Click", toggle.Bind("autosave always save", "autosave", ""))
+    settingsGUI.AddCheckbox("vautosaveAlwaysSave Checked" UserSettings.autosave_always_save " Y+5", setJSON.autosaveAlwaysSave.title).OnEvent("Click", toggle.Bind("autosave always save", "autosave", ""))
     settingsGUI["autosaveAlwaysSave"].ToolTip := (UserSettings.autosave_always_save = true) ? setJSON.autosaveAlwaysSave.tooltip.true : setJSON.autosaveAlwaysSave.tooltip.false
 
     ;// autosave beep
