@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to contain a library of functions that interact with windows and gain information.
  * @author tomshi
- * @date 2026/11/30
- * @version 1.8.1
+ * @date 2026/12/10
+ * @version 1.8.1.1
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -166,7 +166,6 @@ class WinGet {
                 throw
             return title
         } catch {
-            block.Off()
             errorLog(UnsetError("Couldn't determine the active window or you're attempting to interact with an ahk GUI", -1), "title: " (IsSet(title)? title "`n" check "`n" ignore : "title was not set"))
             return false
         }

@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to encapsulate often used functions to manipulate the clipboard or interact with highlighted text
  * @author tomshi
- * @date 2026/07/07
- * @version 1.1.1
+ * @date 2026/12/10
+ * @version 1.1.2
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -85,17 +85,21 @@ class clip {
     }
 
     /**
-     * This function runs a search of highlighted text.
+     * This function runs a search of highlighted/desired text.
      * @param {String} [url="https://www.google.com/search?d&q="] the url (search engine) you wish to use. Provide everything before the part of the url that is your search quiry.
      * @examples "https://duckduckgo.com/?t=ffab&q=", "https://www.google.com/search?d&q="
      * @param {String} [browser=""] the ability to define which browser you wish to run. You must use the string used to define the browser within cmd, ie; `firefox.exe` or `chrome.exe`. Leave unset to use the default browser set within windows.
+     * @param {String} [searchString] a string to be searched specifically. If left blank, a `Ctrl+ c` copy will take place and be searched instead
      */
-    static search(url := "https://www.google.com/search?d&q=", browser := "") {
-        store := this.clear()
-        if !this.copyWait(store.storedClip)
-            return
-        newClip := StrReplace(A_Clipboard, "&", "%26")
-        newClip := StrReplace(A_Clipboard, A_Space, "+")
+    static search(url := "https://www.google.com/search?d&q=", browser := "", searchString := "") {
+        if !searchString {
+            store := this.clear()
+            if !this.copyWait(store.storedClip)
+                return
+            searchString := A_Clipboard
+        }
+        newClip := StrReplace(searchString, "&", "%26")
+        newClip := StrReplace(searchString, A_Space, "+")
         Run(Format('{1} {2}' , browser, url newClip))
         this.returnClip(store.storedClip)
         if !browser
