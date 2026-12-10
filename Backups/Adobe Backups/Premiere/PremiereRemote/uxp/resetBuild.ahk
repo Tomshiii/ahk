@@ -157,7 +157,8 @@ __makeAEManifest(srcPath, destPath) {
     mani := JSON.parse(txt)
     mani["id"] := "de.sebinside.aeremote"
     mani["name"] := "AERemote"
-    mani["host"]["minVersion"] := "27.0"
+    mani["entrypoints"][1]["label"]["default"] := "AERemote"
+    mani["host"]["minVersion"] := "27.1"
     mani["host"]["app"] := "aftereffects"
 
     if FileExist(destPath)

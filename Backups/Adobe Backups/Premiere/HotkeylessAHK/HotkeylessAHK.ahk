@@ -2,8 +2,8 @@
  * @description my version of the `HotkeylessAHK` file
  * @link https://github.com/sebinside/HotkeylessAHK
  * @author sebinside, tomshi
- * @date 2026/12/08
- * @version 1.1.30
+ * @date 2026/12/10
+ * @version 1.1.31
  ***********************************************************************/
 
 #Requires AutoHotkey v2.0
@@ -74,6 +74,10 @@ Class CustomFunctions {
     reclone_syncDir(which)                                   => (Run(ptf.rootDir "\Streamdeck AHK\rclone\syncDir.ahk " which))
     closeExplorer()                                          => (ProcessClose("explorer.exe"))
     convertFuncs(from, to)                                   => ffmpeg().all_XtoY(, from, to)
+
+
+    ;// AE
+    setKeyframeInterpolation(interpolation*) => (OtherFuncs.setKeyframeInterpolation(interpolation))
 }
 
 ;// === any functions/hotkeys that don't really make much sense anywhere else
@@ -283,6 +287,14 @@ class OtherFuncs {
         prem.__remoteUXP('custom/attachMissingProxies', true)
         notifyExt.deleteIfExist('attachProxiesAttaching',, 0)
         notifyExt.showIfNotExist('attachProxiesDone',, "Proxies successfully attached.",,,, "DUR=5")
+        return
+    }
+
+    static setKeyframeInterpolation(interpolation*) {
+        retStr := ""
+        for i, v in interpolation[1]
+            retStr := retStr = "" ? v : retStr "," v
+        ae.__remoteCEP('setSelectedKeyInterpolation',, "jsonStr=" retStr)
         return
     }
 }

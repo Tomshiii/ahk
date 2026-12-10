@@ -1,3 +1,18 @@
+declare const JSON: {
+  parse(text: string): any;
+  stringify(value: any): string;
+};
+
+function parseOpts(raw: string) {
+  var opts: any = {};
+  var pairs = raw.split(",");
+  for (var i = 0; i < pairs.length; i++) {
+    var kv = pairs[i].split(":");
+    if (kv.length > 1) opts[kv[0].replace(/^\s+|\s+$/g, "")] = kv[1].replace(/^\s+|\s+$/g, "");
+  }
+  return opts
+}
+
 /**
  * ALL functions defined here are visible via the localhost service.
  */
@@ -316,5 +331,112 @@ export const host = {
 
     app.endUndoGroup();
     alert("Replaced " + count + " layer(s).");
+  },
+
+  /**
+   * Set temporal and/or spatial interpolation on all selected keyframes
+   * in the active comp.
+   *
+   * opts = {
+   *   temporal:   "LINEAR" | "BEZIER" | "HOLD" | null,   // null = leave alone
+   *   temporalIn: same as above (optional override for the in side)
+   *   temporalOut: same as above (optional override for the out side)
+   *   temporalMode: "AUTO" | "CONTINUOUS" | "MANUAL" | null, // only used if BEZIER
+   *   spatial:    "LINEAR" | "BEZIER" | null,            // spatial props only
+   *   spatialMode: "AUTO" | "CONTINUOUS" | "MANUAL" | null // only used if BEZIER
+   * }
+ */
+  setSelectedKeyInterpolation(jsonStr: string): string {
+    try {
+      var opts = parseOpts(jsonStr);
+    } catch (e: any) {
+      return "Error: invalid options JSON (" + e.toString() + ")";
+    }
+
+    var comp: any = app.project.activeItem;
+    if (!comp || !comp.selectedProperties) return "Error: no active comp";
+
+    var KIT: any = KeyframeInterpolationType;
+    var map: any = { LINEAR: KIT.LINEAR, BEZIER: KIT.BEZIER, HOLD: KIT.HOLD };
+
+    function resolve(v: any): any {
+      return v && map[v] ? map[v] : null;
+    }
+
+    var tIn = resolve(opts.temporalIn || opts.temporal);
+    var tOut = resolve(opts.temporalOut || opts.temporal);
+    var sType =
+      opts.spatial === "LINEAR" || opts.spatial === "BEZIER" ? opts.spatial : null;
+
+    var props: any[] = comp.selectedProperties;
+    var keysChanged = 0;
+    var propsChanged = 0;
+
+    app.beginUndoGroup("Set Keyframe Interpolation");
+    try {
+      for (var p = 0; p < props.length; p++) {
+        var prop: any = props[p];
+        if (prop.propertyType !== PropertyType.PROPERTY) continue;
+        if (!prop.numKeys || prop.numKeys < 1) continue;
+
+        var sel: number[] = prop.selectedKeys;
+        if (!sel || sel.length === 0) continue;
+        propsChanged++;
+
+        for (var k = 0; k < sel.length; k++) {
+          var idx = sel[k];
+
+          // ---- Temporal ----
+          if (tIn || tOut) {
+            var curIn = prop.keyInInterpolationType(idx);
+            var curOut = prop.keyOutInterpolationType(idx);
+            try {
+              prop.setInterpolationTypeAtKey(idx, tIn || curIn, tOut || curOut);
+            } catch (e) { }
+
+            if ((tIn === KIT.BEZIER || tOut === KIT.BEZIER) && opts.temporalMode) {
+              try {
+                if (opts.temporalMode === "AUTO") {
+                  prop.setTemporalAutoBezierAtKey(idx, true);
+                } else if (opts.temporalMode === "CONTINUOUS") {
+                  prop.setTemporalContinuousAtKey(idx, true);
+                } else if (opts.temporalMode === "MANUAL") {
+                  prop.setTemporalAutoBezierAtKey(idx, false);
+                  prop.setTemporalContinuousAtKey(idx, false);
+                }
+              } catch (e) { }
+            }
+          }
+
+          // ---- Spatial (after temporal so it wins) ----
+          if (sType && prop.isSpatial) {
+            try {
+              if (sType === "LINEAR") {
+                var dims = prop.value && prop.value.length ? prop.value.length : 2;
+                var zero: number[] = [];
+                for (var d = 0; d < dims; d++) zero.push(0);
+                prop.setSpatialAutoBezierAtKey(idx, false);
+                prop.setSpatialContinuousAtKey(idx, false);
+                prop.setSpatialTangentsAtKey(idx, zero, zero);
+              } else if (opts.spatialMode === "CONTINUOUS") {
+                prop.setSpatialContinuousAtKey(idx, true);
+              } else if (opts.spatialMode === "MANUAL") {
+                prop.setSpatialAutoBezierAtKey(idx, false);
+              } else {
+                prop.setSpatialAutoBezierAtKey(idx, true);
+              }
+            } catch (e) { }
+          }
+          keysChanged++;
+        }
+      }
+    } finally {
+      app.endUndoGroup();
+    }
+
+    return keysChanged === 0
+      ? "No selected keyframes found"
+      : "Updated " + keysChanged + " keyframe(s) on " + propsChanged +
+      " propert" + (propsChanged === 1 ? "y" : "ies");
   }
 };

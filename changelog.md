@@ -35,6 +35,9 @@ This release brings along some basic localisation support for *most* `AE`/`Premi
 - 📋 `addMatchedAdjustmentLayer()` can now add adjustment layers at the desired path if they don't already exist *(in Premiere v27.1+)*
 - 📋 Various functions now take into consideration locked tracks *(in Premiere v27.1+)*
 
+### 📝 `AERemote`
+- ️️✏️ Added `custom/`; `setSelectedKeyInterpolation()`
+
 ### 📝 `ptf {`
 - ✏️ Added `ProgCommon`, `ProgCommon32`, `UserProfile`
 - 📋 `LocalAppData`/`ProgFi`/`ProgFi32` now use `EnvGet()`

@@ -9,5 +9,5 @@
 SplitPath(A_LineFile,, &currentDir)
 
 command := 'powershell -ExecutionPolicy Bypass -File toggle-hidden.ps1'
-cmd.run(,,, Format('powershell -c ' command), currentDir)
+cmd.run(,,, Format('powershell -c ' command), currentDir, "Hide")
 ExitApp()

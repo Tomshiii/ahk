@@ -197,7 +197,6 @@ if !DirExist(nas_work) {
 __doBackup(nas_work, additionalDir)
 finalNotify()
 finalNotify() {
-    if Notify.Exist("backupProjPreAlert")
-        Notify.Destroy("backupProjPreAlert")
-    Notify.Show(, 'Your project has finished copying to the backup location!`nDon`'t forget to wait for any uploading processes', 'C:\Windows\System32\imageres.dll|icon281', 'Windows Print complete',, 'dur=4 bc=Black show=Fade@250 hide=Fade@250 bdr=Green maxW=400')
+    try notifyExt.deleteIfExist("backupProjPreAlert")
+    try notifyExt.showIfNotExist("projBackupDone",, 'Your project has finished copying to the backup location!`nDon`'t forget to wait for any uploading processes', 'C:\Windows\System32\imageres.dll|icon281', 'Windows Print complete',, 'dur=4 bc=Black show=Fade@250 hide=Fade@250 bdr=Green maxW=400')
 }
