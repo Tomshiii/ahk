@@ -1,14 +1,15 @@
 /************************************************************************
  * @description A class to encapsulate often used functions to manipulate the clipboard or interact with highlighted text
  * @author tomshi
- * @date 2026/12/10
- * @version 1.1.2
+ * @date 2026/12/11
+ * @version 1.1.3
  ***********************************************************************/
 
 ; { \\ #Includes
 #Include "%A_Appdata%\tomshi\lib"
 #Include Classes\errorLog.ahk
 #Include Classes\block.ahk
+#Include Functions\isObjHasProp.ahk
 ; }
 
 class clip {
@@ -101,7 +102,8 @@ class clip {
         newClip := StrReplace(searchString, "&", "%26")
         newClip := StrReplace(searchString, A_Space, "+")
         Run(Format('{1} {2}' , browser, url newClip))
-        this.returnClip(store.storedClip)
+        if IsSet(store) && isObjHasProp(store, "storedClip", false)
+            this.returnClip(store.storedClip)
         if !browser
             return
         if !WinWait("ahk_exe " browser,, 2)

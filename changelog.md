@@ -37,6 +37,7 @@ This release brings along some basic localisation support for *most* `AE`/`Premi
 
 ### 📝 `AERemote`
 - ️️✏️ Added `custom/`; `setSelectedKeyInterpolation()`
+- ✅ Fixed `UXP` extension silently erroring during load
 
 ### 📝 `ptf {`
 - ✏️ Added `ProgCommon`, `ProgCommon32`, `UserProfile`
