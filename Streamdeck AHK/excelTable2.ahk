@@ -20,6 +20,12 @@ try {
     return
 }
 
+xlWinTitle := xl.ActiveWorkbook.Name
+xlActiveSheet := xl.ActiveWorkbook.ActiveSheet.Name
+
+if xlWinTitle != "Transactions - v2.xlsx" || xlActiveSheet != "Totals"
+    return
+
 startCell := xl.ActiveCell
 column := ["C", "I", "C", "I"]
 for i, v in column {

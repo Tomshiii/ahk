@@ -20,6 +20,8 @@ This release brings along some basic localisation support for *most* `AE`/`Premi
 - ✅ Fixed `__retrieveAudLayerIndex()` for compatibility with Premiere v27.1 after UIA changes
 - 📋 `__getlayerMid()` now uses `__getPixelRegion()` to more accurately determine values across different Premiere versions
 - 📋 `toggleLayerButtons()` will now call `Invoke()` on buttons when possible
+- 📋 `toggleEnabled()` parameter `offset` now accepts `"settings"`
+    - Can be adjusted in `settingsGUI()`
 
 📍 `__focusTimeline()`
 - ✅ Fixed not using UIA when it was supposed to

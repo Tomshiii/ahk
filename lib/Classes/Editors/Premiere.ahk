@@ -4,8 +4,8 @@
  * Functions are not guaranteed to work correctly on previous versions of Premiere. I make an effort to backport as much as I can, but as I only use one version of premiere I am unlikely to catch little niche issues. Please see the version number below to know which version of Premiere I am currently using for testing.
  * @premVer 27.0
  * @author tomshi
- * @date 2026/12/08
- * @version 2.8.1
+ * @date 2026/12/11
+ * @version 2.8.2
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -851,22 +851,28 @@ class Prem extends AdobeRemoteUXP {
             SendInput(KSA.prem.playStop)
     }
 
+    /** cache locale after first lookup */
+    static busyWin := false
     /**
      * Determines if a window exists that may indicate Premiere is busy. ie; "Render and Replace Progress", "Encoding", "Save Project", "Tracking...", etc
      * @returns {Boolean}
      */
     static __busyWindows() {
-        projSettings := premDict.loc("$$$/Premiere/Menu/MainMenu/Project/ProjectSettings", "zdictionary_PPRO_{locale}.dat", "Project Settings", true)
-        import       := premDict.loc("$$$/Premiere/FrontEnd/Import", "zdictionary_PPRO_{locale}.dat", "Import")
-        tracking     := premDict.loc("$$$/Premiere/DLG/TrackingProgressDialog/Title", "zdictionary_PPRO_{locale}.dat", "Tracking...")
-        encoding     := premDict.loc("$$$/CSReview/EncodingTitle", "zdictionary_PPRO_{locale}.dat", "Encoding")
-        rndRplc      := premDict.loc("$$$/Premiere/Libraries/Dialogs/RenderAndReplaceProgress", "zdictionary_PPRO_{locale}.dat", "Render and Replace Progress")
-        kbdSct       := premDict.loc("$$$/dvaeve/ksv/kResDLGShortcutsDlgTitle", "zdictionary_PPRO_{locale}.dat", "Keyboard Shortcuts")
-        pref         := premDict.loc("$$$/Premiere/Menu/MainMenu/PremierePro/Preferences", "zdictionary_PPRO_{locale}.dat", "Preferences")
-        seqSet       := premDict.loc("$$$/Premiere/DLG/SequenceSettingsDialog/kResDLGSequenceSettingsDialogTitle", "zdictionary_PPRO_{locale}.dat", "Sequence Settings")
-        openProj     := premDict.loc("$$$/Frontend/Application/OpenProject", , "zdictionary_PPRO_{locale}.dat", "Open Project")
+        if !this.busyWin {
+            this.busyWin := Map(
+                "projSettings", premDict.loc("$$$/Premiere/Menu/MainMenu/Project/ProjectSettings", "zdictionary_PPRO_{locale}.dat", "Project Settings", true),
+                "import",       premDict.loc("$$$/Premiere/FrontEnd/Import", "zdictionary_PPRO_{locale}.dat", "Import"),
+                "tracking",     premDict.loc("$$$/Premiere/DLG/TrackingProgressDialog/Title", "zdictionary_PPRO_{locale}.dat", "Tracking..."),
+                "encoding",     premDict.loc("$$$/CSReview/EncodingTitle", "zdictionary_PPRO_{locale}.dat", "Encoding"),
+                "rndRplc",      premDict.loc("$$$/Premiere/Libraries/Dialogs/RenderAndReplaceProgress", "zdictionary_PPRO_{locale}.dat", "Render and Replace Progress"),
+                "kbdSct",       premDict.loc("$$$/dvaeve/ksv/kResDLGShortcutsDlgTitle", "zdictionary_PPRO_{locale}.dat", "Keyboard Shortcuts"),
+                "pref",         premDict.loc("$$$/Premiere/Menu/MainMenu/PremierePro/Preferences", "zdictionary_PPRO_{locale}.dat", "Preferences"),
+                "seqSet",       premDict.loc("$$$/Premiere/DLG/SequenceSettingsDialog/kResDLGSequenceSettingsDialogTitle", "zdictionary_PPRO_{locale}.dat", "Sequence Settings"),
+                "openProj",     premDict.loc("$$$/Frontend/Application/OpenProject", "zdictionary_PPRO_{locale}.dat", "Open Project")
+            )
+        }
 
-        busyWins := [rndRplc, encoding, this.windowLocale_SaveProj, tracking, import, projSettings, kbdSct, pref, seqSet, openProj]
+        busyWins := [this.busyWin["rndRplc"], this.busyWin["encoding"], this.windowLocale_SaveProj, this.busyWin["tracking"], this.busyWin["import"], this.busyWin["projSettings"], this.busyWin["kbdSct"], this.busyWin["pref"], this.busyWin["seqSet"], this.busyWin["openProj"]]
         for v in busyWins {
             if WinExist(v A_Space this.winTitle)
                 return true
@@ -1402,8 +1408,10 @@ class Prem extends AdobeRemoteUXP {
      * @returns {Hexadecimal}
      */
     static __getPixel(x, y, title?) {
-        if !this.setShinsIMG(title?)
+        if !this.setShinsIMG(title?) {
+            errorLog(MethodError("falling back to PixelGetColor", -1))
             return PixelGetColor(x, y)
+        }
         else {
             coord.screenToClient(x, y, this._scan.hwnd, this._scan.WindowScale, &localX, &localY)
             return Format("0x{:x}", this._scan.GetPixel(localX, localY, true))
@@ -2531,7 +2539,7 @@ class Prem extends AdobeRemoteUXP {
         if !toolBar := premUIA_Values.getLivePanel("toolsWindow", UIAobj?)
             return null
         try {
-            tools := toolBar.FindAll({Type: 50000})
+            tools := toolBar.FindAll({Type: 50000}, 2)
             for tool in tools {
                 if tool.value = "Selected" {
                     removeHotkey := RegExReplace(tool.name, "\s\([^)]*\)$")
@@ -4104,7 +4112,7 @@ $!WheelDown::
      * ```
      * @param {Integer} [track=A_ThisHotkey] The track you wish to operate on. If this parameter is not just an integer it will attempt to do a rudimentary check on the activation hotkey, expecting a number to be the final activation key in the chain
      * @param {String} [audOrVid=false] determine whether to operate on the audio or video tracks. By default this value is set to `false` and it is determined purely by the user's cursor position. otherwise set to either `"vid"` or `"aud"`
-     * @param {Integer} [offset=0] Allows the user to offset the track number, ie. if their `track` number is `1` and offset is `1` the function will operate on track `2`. Useful to skip multicam tracks
+     * @param {Integer | String} [offset=0] Allows the user to offset the track number, ie. if their `track` number is `1` and offset is `1` the function will operate on track `2`. Useful to skip multicam tracks. Alternatively, this parameter can be set to `settings` and then the value store in `settings.ini - offset` will be used instead. This value can be adjusted within `settingsGUI()`
      * @param {Boolean | String} [allExcept=false] This value may be `true`, `false` OR `"all"`. Setting this value to `true` will toggle the status of every track *except* the desired track. Leaving this value as `false` will only toggle the desired track(s). Setting this value to `"all"` will toggle all tracks beyond the user's `offset`. Defaults to `false`.
      * @param {Integer | String} [ignore=false] This parameter will determine if `allExcept - "all"` or `allExcept - true` will ignore any tracks. If provided with an `integer` (1->9), any tracks greater than that value (plus your offset) will be ignored. eg. if `offset` is set to `1` and `ignore` is set to `8` tracks `9` and beyond will be ignored. Alternatively, this parameter can be set to `settings` and then the value store in `settings.ini - toggleEnabled_ignore` will be used instead. This value can be adjusted within `settingsGUI()`
      */
@@ -4132,6 +4140,28 @@ $!WheelDown::
             errorLog(TargetError("Failed to initialise premUIA object.", -1))
             return
         }
+        try settVals := CLSID_Objs.loadProp("UserSettings", ["toggleEnabled_ignore", "toggleEnabled_offset"])
+        catch {
+            errorLog(TargetError("Failed to determine settings values"))
+            notifyExt.showIfNotExist("premignoreSetting", 'prem.toggleEnabled()', "Failed to determine settings values",, 'Windows Feed Discovered',, 'theme=Dark dur=5 bdr=Red maxW=400')
+            return
+        }
+        origIgnore := ignore
+        __incorrectVal(which) {
+            errorLog(PropertyError("Incorrect parameter type for parameter: " which))
+            notifyExt.showIfNotExist("premignoreIncorrectParam", 'prem.toggleEnabled()', "Incorrect parameter type for parameter: " which,, 'Windows Feed Discovered',, 'theme=Dark dur=5 bdr=Red maxW=400')
+        }
+        if (ignore != "settings" && ignore is String) || (!(ignore is Integer) && ignore != "settings") {
+            __incorrectVal("ignore")
+            return
+        }
+        if (offset != "settings" && offset is String) || (!(offset is Integer) && offset != "settings") {
+            __incorrectVal("offset")
+            return
+        }
+        ignore := (ignore = "settings") ? settVals["toggleEnabled_ignore"] : ignore
+        offset := (offset = "settings") ? settVals["toggleEnabled_offset"] : offset
+
         if allExcept != true && allExcept != false && allExcept != "all" {
             ;// throw
             errorLog(PropertyError("Parameter allExcept unaccepted value", allExcept),,, true)
@@ -4270,7 +4300,7 @@ $!WheelDown::
             if track+offset < 1 {
                 this.selectTool(origTool,, true)
                 blocker.Off()
-                notifyExt.showIfNotExist("premIncorrectTrackIndex", 'toggleEnabled()', 'Desired track must be greater than 1',, 'Speech Misrecognition',, 'dur=6 ts=12 bdr=Red maxW=400 pad=,,,,,,,0')
+                notifyExt.showIfNotExist("premIncorrectTrackIndex", 'toggleEnabled()', 'Desired track must be greater than 0',, 'Speech Misrecognition',, 'dur=6 ts=12 bdr=Red maxW=400 pad=,,,,,,,0')
                 errorLog(ValueError("Desired track must be greater than 1", -1))
                 return
             }
@@ -4328,17 +4358,6 @@ $!WheelDown::
 
         whichTracks := []
         hasMap := Map()
-        origIgnore := ignore
-        if ignore = "settings" {
-            try ignore := CLSID_Objs.loadProp("UserSettings", "toggleEnabled_ignore")
-            catch {
-                this.selectTool(origTool,, true)
-                errorLog(TargetError("Failed to determine settings value: toggleEnabled_ignore"))
-                notifyExt.showIfNotExist("premignoreSetting", 'prem.toggleEnabled()', '"Failed to determine settings value: toggleEnabled_ignore"',, 'Windows Feed Discovered',, 'theme=Dark dur=5 bdr=Red maxW=400')
-                return
-            }
-        }
-
         MouseMove(origMouseCords.x-10, origMouseCords.y, 0)
         switch allExcept {
             case "all":

@@ -59,13 +59,21 @@ class set_Edit_Val {
     toggleEnabledIgnore := {
         control: "toggleEnabledIgnore",                 EditPos: "xs Y+4",
         scriptText: "``prem.toggleEnabled()``",         textPos: "X+5 Y+-26",
-        otherText: " ``ignore`` value",                 otherTextPos: "Y+2",
+        otherText: " ``ignore`` value (+offset)",                 otherTextPos: "Y+2",
         iniInput: "toggleEnabled ignore",               colour: "c753288",
         textControl: "toggleEnabledIgnore_txt",         Bind: "",
         objName: "--",                                  UpDownOpt: "Range1-999"
     }
+    toggleEnabledOffset := {
+        control: "toggleEnabledOffset",                 EditPos: "xs Y+4",
+        scriptText: "``prem.toggleEnabled()``",         textPos: "X+5 Y+-26",
+        otherText: " ``offset`` value",                 otherTextPos: "Y+2",
+        iniInput: "toggleEnabled offset",               colour: "c753288",
+        textControl: "toggleEnabledOffset_txt",         Bind: "",
+        objName: "--",                                  UpDownOpt: "Range0-999"
+    }
 
-    objs := [this.adTemp, this.adFS, this.autoSave, this.gameCk, this.MIC, this.delayPlayback, this.toggleEnabledIgnore]
+    objs := [this.adTemp, this.adFS, this.autoSave, this.gameCk, this.MIC, this.delayPlayback, this.toggleEnabledIgnore, this.toggleEnabledOffset]
     static control := []
     static EditPos := []
     static scriptText := []

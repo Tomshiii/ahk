@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to create & interact with `settings.ini`
  * @author tomshi
- * @date 2026/12/09
- * @version 1.5.4
+ * @date 2026/12/11
+ * @version 1.5.5
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -77,7 +77,7 @@ class UserPref {
         "premCache", A_AppData "\Adobe\Common", "aeCache", A_AppData "\Adobe\Common",
         "premDefaultTheme", "Darkest", "premSwapSequencesLimit", 3,
         "alternate_MButton_Key", "~F18",
-        "toggleEnabled_ignore", "5", "delayPlaybackMS", "850",
+        "toggleEnabled_ignore", "5", "toggleEnabled_offset", "0", "delayPlaybackMS", "850",
 
         ;// [Track]
         "adobe_temp", 0,
@@ -359,6 +359,7 @@ class UserPref {
         premDefaultTheme={}
         alternate MButton Key={}
         toggleEnabled ignore={}
+        toggleEnabled offset={}
         delayPlaybackMS={}
 
         [Track]

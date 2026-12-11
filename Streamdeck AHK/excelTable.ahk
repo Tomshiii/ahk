@@ -27,6 +27,12 @@ try {
     return
 }
 
+xlWinTitle := xl.ActiveWorkbook.Name
+xlActiveSheet := xl.ActiveWorkbook.ActiveSheet.Name
+
+if xlWinTitle != "Transactions - v2.xlsx" || xlActiveSheet != A_YYYY
+    return
+
 startCell := xl.ActiveCell
 for i, v in arr1 {
     if v = ""
