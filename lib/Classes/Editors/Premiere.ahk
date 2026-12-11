@@ -5,7 +5,7 @@
  * @premVer 27.0
  * @author tomshi
  * @date 2026/12/11
- * @version 2.8.2
+ * @version 2.8.3
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -1287,7 +1287,8 @@ class Prem extends AdobeRemoteUXP {
         sleep 150
         if !premUIA_Values.__isUiaElementActive("timelineWindow", uiaVals) {
             tool.Cust("Premiere should automatically refocus the timeline")
-            if !this.__waitForTimeline()
+            waitTimeline := this.__waitForTimeline()
+            if waitTimeline = null || !waitTimeline
                 return false
             return "active"
         }
@@ -2660,10 +2661,11 @@ class Prem extends AdobeRemoteUXP {
     /**
      * This function waits for the timeline to be in focus
      * @param {Integer} timout how many `seconds` you want to wait before this function times out
+     * @returns {null | Boolean} if timeline values cannot be set, returns `null`. else returns bool
      */
     static __waitForTimeline(timeout := 5) {
         if !this.__setTimelineValues()
-            return
+            return null
         loop timeout {
             focusStatus := this.timelineFocusStatus()
             if focusStatus == null
@@ -2819,49 +2821,45 @@ class Prem extends AdobeRemoteUXP {
         }
     }
 
-
-    /**
-     * This is an internal function for `prem.Previews()` simply to make code a little cleaner. It handles sending a desired hotkey to delete previews then waiting for the delete dialogue box premiere presents the user.
-     * @param {String} sendHotkey which hotkey you wish to send
-     */
-    __delprev(sendHotkey, wasActive := false) {
-        SendInput(sendHotkey)
-        if !WinWait("Confirm Delete " prem.exeTitle,, 3) {
-            if wasActive = "active" {
-                SendInput(sendHotkey)
-                if !WinWait("Confirm Delete " prem.exeTitle,, 2)
-                    return
-            }
-        }
-        WinActivate("Confirm Delete " prem.exeTitle)
-        if !WinWaitActive("Confirm Delete " prem.exeTitle,, 3)
-            return
-        sleep 1000
-        SendInput("{Enter}")
-        if !WinExist("Confirm Delete " prem.exeTitle)
-            return
-        loop 3 {
-            WinActivate("Confirm Delete " prem.exeTitle)
-            sleep 100
-            SendInput("{Enter}")
-            sleep 500
-            if !WinExist("Confirm Delete " prem.exeTitle)
-                return
-        }
-    }
-
     /**
      * This function handles hotkeys related to deleting `Previews`. This function will attempt to save the project before doing anything.
      *
-     * @param {String} sendHotkey which hotkey you wish to send
+     * @param {String} deleteWhich whether to delete `In/Out` or all previews. Must be `inout` or `all`
      */
-    static deletePreviews(sendHotkey) {
+    static deletePreviews(deleteWhich := "all") {
         if !WinActive(this.exeTitle)
             return
+        if deleteWhich != "all" && deleteWhich != "inout" {
+            ;// throw
+            errorLog(PropertyError("Incorrect Parameter passed to function", -1),,, true)
+            return
+        }
         title := WinGet.PremName()
         if title.saveCheck != false
-            attempt := this.saveAndFocusTimeline()
-        this().__delprev(sendHotkey, attempt ?? false)
+            this.save(, 0, 0)
+        if !WinActive(this.winTitle)
+            switchTo.Premiere()
+
+        locale_delTitle := premDict.loc("$$$/Premiere/Libraries/HSL/ConfirmDeleteVideoPreviewsCaption", "zdictionary_PPRO_{locale}.dat", "Confirm Delete")
+        locale_delMenu := (deleteWhich = "all") ? premDict.loc("$$$/Premiere/Menu/MainMenu/Sequence/DeleteRenderFiles", "zdictionary_PPRO_{locale}.dat", "Delete Render Files", true)
+                                                : premDict.loc("$$$/Premiere/Menu/MainMenu/Sequence/DeleteInOutRenderFiles", "zdictionary_PPRO_{locale}.dat", "Delete Render Files In to Out")
+        try MenuSelect(title.winTitle,, this.menusLocale_Sequence, locale_delMenu)
+        catch {
+            errorLog(TargetError("Failed to select the Preview menu button", -1))
+            return false
+        }
+
+        if !WinWait("ahk_class #32770" A_Space prem.exeTitle,, 3) {
+            errorLog(TimeoutError("Waiting for window timed out", -1))
+            return false
+        }
+        confirmWindow := UIA.ElementFromHandle("ahk_class #32770" A_Space prem.exeTitle)
+        try confTitle := confirmWindow.FindElement({Type: 50020, Name: locale_delTitle})
+        catch {
+            errorLog(TargetError("Couldn't find the confirmation window", -1))
+            return false
+        }
+        try confirmWindow.FindElement({Type: 50000, Name: this.buttLocale_OK}).Invoke()
     }
 
     /**

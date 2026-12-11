@@ -18,6 +18,7 @@ This release brings along some basic localisation support for *most* `AE`/`Premi
 - ✏️ Added `selectAllClipsAtCursor()`, `existsAndActive()`
 - ✅ Fixed `getTimeline()` setting the `timelineYValue` a few pixels off
 - ✅ Fixed `__retrieveAudLayerIndex()` for compatibility with Premiere v27.1 after UIA changes
+- ✅ Fixed `deletePreviews()` no longer working
 - 📋 `__getlayerMid()` now uses `__getPixelRegion()` to more accurately determine values across different Premiere versions
 - 📋 `toggleLayerButtons()` will now call `Invoke()` on buttons when possible
 - 📋 `toggleEnabled()` parameter `offset` now accepts `"settings"`
