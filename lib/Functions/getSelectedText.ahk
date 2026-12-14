@@ -31,7 +31,10 @@ ahkGetSelectedText() {
     try win := WinGet.Title()
     if !IsSet(classNN) || !IsSet(classNN)
         return ""
-    return EditGetSelectedText(classNN, win)
+    try return EditGetSelectedText(classNN, win)
+    catch {
+        return ""
+    }
 }
 
 /** Attempt to determine selected text using UIA */

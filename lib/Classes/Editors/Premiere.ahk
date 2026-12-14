@@ -4,8 +4,8 @@
  * Functions are not guaranteed to work correctly on previous versions of Premiere. I make an effort to backport as much as I can, but as I only use one version of premiere I am unlikely to catch little niche issues. Please see the version number below to know which version of Premiere I am currently using for testing.
  * @premVer 27.0
  * @author tomshi
- * @date 2026/12/11
- * @version 2.8.3
+ * @date 2026/12/14
+ * @version 2.8.3.1
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -64,7 +64,7 @@
 class Prem extends AdobeRemoteUXP {
 
     static __New() {
-        ignoreScripts := Map("Multi Download", true, "generateCCX.ahk", true, "replaceAndReset.ahk", true, "resetBuild.ahk", true, "install_PremiereRemoteUXP.ahk", true, "uninstall_PremiereRemoteUXP.ahk", true)
+        ignoreScripts := Map("Multi Download", true, "generateCCX.ahk", true, "replaceAndReset.ahk", true, "resetBuild.ahk", true, "install_PremiereRemoteUXP.ahk", true, "uninstall_PremiereRemoteUXP.ahk", true, "test.ahk", true)
         if ignoreScripts.has(A_ScriptName)
             return
         try this.UserSettings := CLSID_Objs.load("UserSettings")
@@ -93,7 +93,7 @@ class Prem extends AdobeRemoteUXP {
         }
 
         this.__setUI()
-        this.setCommonDict()
+        this.__setCommonDict()
         if A_ScriptName != "Core Functionality.ahk" && winExt.ExistRegex("Core Functionality.ahk",,,, true) && !this.__ignoreWinExist() {
             try {
                 activeObj := CLSID_Objs.load("prem")
@@ -233,7 +233,7 @@ class Prem extends AdobeRemoteUXP {
     /**
      * Sets values for common strings that are required to be localised
      */
-    static setCommonDict() {
+    static __setCommonDict() {
         vars := {
             ;// panels
             panelsLocale_timeline: {location: "$$$/Premiere/Handlers/Timeline/TimelineWindow", file: "zdictionary_PPRO_{locale}.dat", default: "Timeline"},

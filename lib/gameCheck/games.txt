@@ -38,4 +38,5 @@ Treraira ahk_exe Terraria.exe,
 Satisfactory   ahk_exe FactoryGameSteam-Win64-Shipping.exe,
 Heroes of Hammerwatch - B115 ahk_exe HWR.exe,
 League of Legends (TM) Client ahk_exe League of Legends.exe,
-Deadlock ahk_exe deadlock.exe
+Deadlock ahk_exe deadlock.exe,
+OpenRCT2 ahk_exe openrct2.exe

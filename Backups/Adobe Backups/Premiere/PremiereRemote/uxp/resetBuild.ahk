@@ -23,6 +23,14 @@ hide := true
 doHide := (hide = true) ? "Hide" : ""
 try premIcon := ptf.Icons "\prprj.ico"
 
+if !RegRead("HKLM\SOFTWARE\Node.js", "Version", 0)
+    ExitApp(CONST.ErrorCode.NODE_NOT_INSTALLED)
+;// enable  pnpm
+c := cmd.result("pnpm",, true)
+if c.ExitCode = 1 {
+    cmd.run(,,, "npm install -g pnpm")
+}
+
 InstalledDir := A_AppData "\Adobe\UXP\Plugins\External\PremiereRemote-uxp"
 __replaceCompose()
 cmd.run(,,, "pnpm run host:premiere", InstalledDir "\client", "Hide")

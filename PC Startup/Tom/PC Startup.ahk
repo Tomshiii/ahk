@@ -49,7 +49,7 @@ runApp(path, name, reboot := true) {
 }
 
 ;// I keep text replace in a different place to anyone else who uses this repo
-if ptf.rootDir = "E:\Github\ahk" && A_UserName = "Tom" && A_ComputerName = "TomPC" { ;I'm really just trying to make sure the stars don't align and this line fires for someone other than me
+if ptf.rootDir = "E:\Github\ahk" && A_UserName = "Tom" && A_ComputerName = "TOM" { ;I'm really just trying to make sure the stars don't align and this line fires for someone other than me
     Run(ptf["textreplace"])
     Run(ptf["HotkeylessAHK"])
     Run(ptf.lib "\Functions\syncFonts.ahk W:\_Assets\fonts")
