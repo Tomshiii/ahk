@@ -4,8 +4,8 @@
  * Functions are not guaranteed to work correctly on previous versions of Premiere. I make an effort to backport as much as I can, but as I only use one version of premiere I am unlikely to catch little niche issues. Please see the version number below to know which version of Premiere I am currently using for testing.
  * @premVer 27.0
  * @author tomshi
- * @date 2026/12/14
- * @version 2.8.3.1
+ * @date 2026/12/15
+ * @version 2.8.4
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -448,7 +448,7 @@ class Prem extends AdobeRemoteUXP {
      * Attempts to use UXP to determine the current Preference file path, before falling back to using `ptf` values
      * @returns {String | false}
      */
-    static getPrefPath() {
+    static __getPrefPath() {
         if WinExist(this.winTitle)
             try p := this.__remoteUXP('properties/getPrefPath')
         if IsSet(p) && p != false && p != null
@@ -657,7 +657,7 @@ class Prem extends AdobeRemoteUXP {
             return false
         }
         __byFile() {
-            filecheck := this.getPrefPath()
+            filecheck := this.__getPrefPath()
             if !filecheck {
                 this.theme := this.defaultTheme
                 this.__setTimelineCol("Spectrum", this.theme)
@@ -4987,10 +4987,10 @@ $!WheelDown::
             AdobeEl := UIAObj
         }
         try {
-            handlesCheckbox := AdobeEl.FindElement({LocalizedType:50002, Name:incHandles})
-            effCheckbox     := AdobeEl.FindElement({LocalizedType:50002, Name:incVidFX})
-        } catch {
-            errorLog(TargetError("Could not find: checkboxes", -1))
+            handlesCheckbox := AdobeEl.FindElement({Type:50002, Name:incHandles})
+            effCheckbox     := AdobeEl.FindElement({Type:50002, Name:incVidFX})
+        } catch as e {
+            errorLog(TargetError("Could not find: checkboxes | Locale Strings: " this.windowLocale_RndrReplace " | " incHandles " | " incVidFX, -1), e.Message)
             return false
         }
         handlesState := handlesCheckbox.ToggleState
@@ -5439,7 +5439,7 @@ $!WheelDown::
     static __getColourLabelIgnore(ignore := "Red,--Narrator(Blue)") {
         __getColourLabelMap() {
             labels := Mip()
-            filecheck := this.getPrefPath()
+            filecheck := this.__getPrefPath()
             if !filecheck {
                 return labels
             }

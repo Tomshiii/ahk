@@ -5,11 +5,14 @@
 #Include *i Classes\winExt.ahk
 #Include *i Functions\getLocalVer.ahk
 #Include *i Functions\isReload.ahk
+#Include *i Functions\isLocked.ahk
 
-if !ProcessExist("explorer.exe") {
-    WinWait("explorer.exe")
-    sleep 2000
-}
+while isLocked()
+    Sleep(1000)
+
+;// let the system load briefly before initialising
+if A_TickCount <= (60*1000)
+    Sleep 5000
 
 if !FileExist(A_Appdata "\tomshi\installDir")
     return

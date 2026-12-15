@@ -5,7 +5,7 @@ This release brings along some basic localisation support for *most* `AE`/`Premi
 - ✏️ Added `AdobeDict {`
     - `premDict {`/`aeDict {` both feed into this class
 - ✏️ Added `explorer {`; `toggleView()`, `cycleView()`, `goUp()`
-- ✏️ Added `getSelectedText()`
+- ✏️ Added `getSelectedText()`, `isLocked()`
 - ✏️ Add setting `autosave_ae_bg_save` to choose whether `autosave.ahk` saves `After Effects` in the background
     - Adjustable in `settingsGUI()`
 - ✅ Fixed `premUIA_Values {` failing to determine the `Project` window in Premiere v27.1
@@ -19,6 +19,8 @@ This release brings along some basic localisation support for *most* `AE`/`Premi
 - ✅ Fixed `getTimeline()` setting the `timelineYValue` a few pixels off
 - ✅ Fixed `__retrieveAudLayerIndex()` for compatibility with Premiere v27.1 after UIA changes
 - ✅ Fixed `deletePreviews()` no longer working
+- ✅ Fixed `setRnderRplcCheckBoxes()` potentially failing to find the checkboxes
+- ✅ Fixed incorrect function naming causing `__ensureChecked()` to potentially hang and eventually throw on first boot
 - 📋 `__getlayerMid()` now uses `__getPixelRegion()` to more accurately determine values across different Premiere versions
 - 📋 `toggleLayerButtons()` will now call `Invoke()` on buttons when possible
 - 📋 `toggleEnabled()` parameter `offset` now accepts `"settings"`
@@ -50,4 +52,5 @@ This release brings along some basic localisation support for *most* `AE`/`Premi
 ## Other Changes
 - ❌ Removed and moved `..\Support Files\Mouse Stuff` => `tomshi-hotkeys` repo
 - ✏️ Added `toggle-hidden.ahk`/`toggle-hidden.ps1`
+- 📋 `Initialise.ahk` scripts now use `isLocked()` to ensure they don't attempt to load before the system has been unlocked
 - 🔄 Updated `ThioJoe` submodule
