@@ -2,8 +2,8 @@
  * @description a class to contain often used cmd functions
  * @file cmd.ahk
  * @author tomshi
- * @date 2026/12/08
- * @version 1.3.5
+ * @date 2026/12/15
+ * @version 1.3.5.1
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -155,13 +155,13 @@ class cmd {
             } catch as e {
                 if InStr(e.Message, "The connection with the server was terminated abnormally") {
                     if A_Index >= retries {
-                        errorLog(e)
+                        errorLog(Error("cmd.httpGet(): " e.Message, -2), "url: " url)
                         return null
                     }
                     sleep(150 * A_Index)
                     continue
                 }
-                errorLog(e)
+                errorLog(Error("cmd.httpGet(): " e.Message, -2), "url: " url)
                 return null
             }
         }

@@ -30,6 +30,10 @@ This release brings along some basic localisation support for *most* `AE`/`Premi
 - ✅ Fixed not using UIA when it was supposed to
 - ✅ Fixed function for compatibility with Premiere v27.1 after UIA changes
 
+📍 `renderProjectSelection()`
+- 📋 Now accepts parameter `importAsPngSeq`
+- ✅ Fixed function using an incorrect value for `importAsStills` UXP parameter
+
 ### 📝 `ae {`
 - ✏️ Added `aeDict {`
 - ✏️ Added `existsAndActive()`, `__checkDialogueClass()`, `__busyWindows()`

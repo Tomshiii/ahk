@@ -65,18 +65,19 @@ class Prem extends AdobeRemoteUXP {
 
     static __New() {
         ignoreScripts := Map("Multi Download", true, "generateCCX.ahk", true, "replaceAndReset.ahk", true, "resetBuild.ahk", true, "install_PremiereRemoteUXP.ahk", true, "uninstall_PremiereRemoteUXP.ahk", true, "test.ahk", true)
-        if ignoreScripts.has(A_ScriptName)
-            return
         try this.UserSettings := CLSID_Objs.load("UserSettings")
         catch {
             this.UserSettings := UserPref(true)
         }
-        this.currentSetVer := SubStr(this.UserSettings.premVer, 2)
-        this.theme := this.UserSettings.premDefaultTheme
-        this.defaultDelay := this.UserSettings.delayPlaybackMS
+        ;// we need to put these behind checks or scripts like `multi-dl.ahk` that aren't expected to have the entire repo installed will throw
+        this.currentSetVer := isObjHasProp(this.UserSettings, "premVer", false)          ? SubStr(this.UserSettings.premVer, 2) : this.minVer
+        this.theme         := isObjHasProp(this.UserSettings, "premDefaultTheme", false) ? this.UserSettings.premDefaultTheme   : this.defaultTheme
+        this.defaultDelay  := isObjHasProp(this.UserSettings, "delayPlaybackMS", false)  ? this.UserSettings.delayPlaybackMS    : this.UserSettings.defaults["delayPlaybackMS"]
 
         allow := Mip("__remoteUXP", true)
         for name in Prem.OwnProps() {
+            if ignoreScripts.has(A_ScriptName)
+                continue
             ;// skip anything private (convention: starts with `__`), and __New itself
             if (SubStr(name, 1, 2) = "__") && !allow.Has(name)
                 continue
@@ -4735,9 +4736,10 @@ $!WheelDown::
      * @param {String} [outputPath] the output folder. (this is AFTER the root folder, ie. if my project file is in `W:\work\airbnb\_project files` and I pass `timeline renders`, the file will be rendered to `W:\work\airbnb\timeline renders\`)
      * @param {String} [presetName] the name of a preset file contained within `..\Backups\Adobe Backups\Media Encoder\Presets`. A custom path cannot be given, it must be within that folder
      * @param {Boolean} [addToProj=true] whether you wish for the resulting file to be imported into the current project after rendering
+     * @param {Boolean} [importAsPngSeq=false] whether to import the file as a png sequence
      * @returns {Boolean}
      */
-    static renderProjectSelection(outputPath, presetName, addToProj := true) {
+    static renderProjectSelection(outputPath, presetName, addToProj := true, importAsPngSeq := false) {
         if !WinActive(this.exeTitle)
             return false
         chkRemote := this.__checkPremRemoteFunc(['custom/importFile', 'custom/renderInPrem', 'custom/projectSelectionIsSequence', 'custom/getSelectionBinPath'])
@@ -4778,7 +4780,7 @@ $!WheelDown::
         this.save()
         if checkbool(addToProj) && (file != false && file != null) && FileExist(file) {
             notifyExt.showIfNotExist('importRenderedFilePrem',, 'Importing file into Premiere', 'C:\Windows\System32\imageres.dll|icon179',,, 'dur=4 bdr=Purple show=Fade@250 hide=Fade@250 maxW=400')
-            if !this.__remoteUXP('custom/importFile',, "filePath=" StrReplace(file, "\", "/"), "importPath=" binPath, "importAsStills=0")
+            if !this.__remoteUXP('custom/importFile',, "filePath=" StrReplace(file, "\", "/"), "importPath=" binPath, "importAsStills=" (importAsPngSeq = true || importAsPngSeq = "true" ? "true" : "false"))
                 return false
         }
         this.save()

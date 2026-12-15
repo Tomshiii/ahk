@@ -28,7 +28,7 @@ if !RegRead("HKLM\SOFTWARE\Node.js", "Version", 0)
 ;// enable  pnpm
 c := cmd.result("pnpm",, true)
 if c.ExitCode = 1 {
-    cmd.run(,,, "npm install -g pnpm")
+    cmd.run(,,, "npm install -g pnpm",, "Hide")
 }
 
 InstalledDir := A_AppData "\Adobe\UXP\Plugins\External\PremiereRemote-uxp"

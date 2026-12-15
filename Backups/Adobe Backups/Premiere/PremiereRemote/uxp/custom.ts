@@ -2177,25 +2177,38 @@ export async function addMatchedAdjustmentLayer(adjustmentLayerPath: string, mak
         }, "Restore adjustment layer duration");
     });
 
+    // --- Step 4: snap the placed clip's end to the exact sequence time ---
+    // The in/out points above are quantised to the project item's own frame rate,
+    // which may not match the sequence's, so the placed clip can come up short.
+    const targetTrack = await sequence.getVideoTrack(targetTrackIndex);
+    let placedClip = null;
+    for (const item of targetTrack.getTrackItems(ppro.Constants.TrackItemType.CLIP, false)) {
+        const start = await item.getStartTime();
+        if (start.ticksNumber === overallStart.ticksNumber) {
+            placedClip = item;
+            break;
+        }
+    }
+
+    if (!placedClip) {
+        helpers.notify("Added the adjustment layer, but couldn't find it to set its length.");
+        return;
+    }
+
+    const placedEnd = await placedClip.getEndTime();
+    if (placedEnd.ticksNumber !== overallEnd.ticksNumber) {
+        project.lockedAccess(() => {
+            project.executeTransaction((compoundAction) => {
+                compoundAction.addAction(placedClip.createSetEndAction(overallEnd));
+            }, "Match adjustment layer length");
+        });
+    }
+
     if (makeSelection) {
-        const targetTrack = await sequence.getVideoTrack(targetTrackIndex);
-        const trackItemsAfterPlace = targetTrack.getTrackItems(ppro.Constants.TrackItemType.CLIP, false);
-
-        let placedClip = null;
-        for (const item of trackItemsAfterPlace) {
-            const start = await item.getStartTime();
-            if (start.ticksNumber === overallStart.ticksNumber) {
-                placedClip = item;
-                break;
-            }
-        }
-
-        if (placedClip) {
-            await ppro.TrackItemSelection.createEmptySelection((selection) => {
-                selection.addItem(placedClip);
-                sequence.setSelection(selection);
-            });
-        }
+        await ppro.TrackItemSelection.createEmptySelection((selection) => {
+            selection.addItem(placedClip);
+            sequence.setSelection(selection);
+        });
     }
 }
 
