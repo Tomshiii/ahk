@@ -41,8 +41,11 @@ This release brings along some basic localisation support for *most* `AE`/`Premi
 ### 📝 `PremiereRemote`
 - ✏️ Added `custom/`; `selectAllClipsAtPlayhead()`, `checkTrackIsTargeted()`, `toggleTrackTargeted()`
 - ✅ Fixed `trackLocks/toggleTrackLocks()` using incorrect indexes
-- 📋 `addMatchedAdjustmentLayer()` can now add adjustment layers at the desired path if they don't already exist *(in Premiere v27.1+)*
 - 📋 Various functions now take into consideration locked tracks *(in Premiere v27.1+)*
+
+📍 `addMatchedAdjustmentLayer()`
+- ✅ Fixed adjustment layers potentially being a frame short in sequences with a framerate other than 29.97
+- 📋 Can now add adjustment layers at the desired path if they don't already exist *(in Premiere v27.1+)*
 
 ### 📝 `AERemote`
 - ️️✏️ Added `custom/`; `setSelectedKeyInterpolation()`

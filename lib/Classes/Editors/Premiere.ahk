@@ -4,8 +4,8 @@
  * Functions are not guaranteed to work correctly on previous versions of Premiere. I make an effort to backport as much as I can, but as I only use one version of premiere I am unlikely to catch little niche issues. Please see the version number below to know which version of Premiere I am currently using for testing.
  * @premVer 27.0
  * @author tomshi
- * @date 2026/12/15
- * @version 2.8.4
+ * @date 2026/12/16
+ * @version 2.8.5
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -5312,7 +5312,7 @@ $!WheelDown::
     }
 
     /**
-     * returns the current timecode that the playhead is parked. Will use either UIA or CEP to retrieve.
+     * returns the current timecode that the playhead is parked. Will use either UIA or UXP to retrieve.
      * @param {Boolean} [useRemote=false] determines whether to use PremiereRemote or UIA to retrieve the information
      * @returns {String | null} a timecode formatted string; `00;00;00;00`
      */
@@ -5558,6 +5558,7 @@ $!WheelDown::
             return
         }
         currentMousePos := obj.MousePos()
+        this.__getlayerMid(, &midTop, &midBot)
 
         t := this.__remoteUXP('custom/getPlayheadPosTicks')
         if t = null {
@@ -5565,13 +5566,32 @@ $!WheelDown::
             errorLog(MethodError("Failed to retrieve playhead tick position", -1))
             return
         }
+        __getOffset(cursPos) {
+            origPos := this.searchPlayhead({x1: this.timelineXValue, y1: cursPos.y, x2: this.timelineXControl, y2: cursPos.y})
+            return (origPos = false  ? null : Abs(origPos.x-cursPos.x))
+        }
+        origOffset := __getOffset(currentMousePos)
+        if currentMousePos.y > midTop && currentMousePos.y < midBot
+            MouseMove(currentMousePos.x, midTop-1, 0)
+        if origOffset != null && origOffset < 10
+            getOrigPlayhead := this.getPlayheadPosition(false)
         SendInput(KSA.prem.playheadtoCursor)
         startTick := A_TickCount
         loop {
-            if A_TickCount-startTick >= 3000 {
+            if A_TickCount-startTick >= 1500 {
+                if origOffset != null {
+                    newOffset := __getOffset(currentMousePos)
+                    if newOffset != null && newOffset != origOffset
+                        break
+                }
                 blocker.Off()
                 errorLog(TimeoutError("Waiting for the playhead to move failed"))
                 return
+            }
+            if IsSet(getOrigPlayhead) {
+                newPlayhead := this.getPlayheadPosition(false)
+                if newPlayhead != getOrigPlayhead
+                    break
             }
             pix := this.__getPixelRegion(this.playhead, currentMousePos.x-1, currentMousePos.y, currentMousePos.x+1, currentMousePos.y,, activeExists.wintitle)
             if pix.found = true
