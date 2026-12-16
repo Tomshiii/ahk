@@ -2,8 +2,8 @@
  * @description A collection of functions that run on `My Scripts.ahk` Startup
  * @file Startup.ahk
  * @author tomshi
- * @date 2026/12/07
- * @version 1.9.23
+ * @date 2026/12/17
+ * @version 1.9.24
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -950,11 +950,11 @@ class Startup {
         /**
          * this function is to cut repeat code
          */
-        write(WL, WT, WR, WB) {
-            IniWrite(WL, ptf["monitorsINI"], A_Index, "Left")
-            IniWrite(WT, ptf["monitorsINI"], A_Index, "Top")
-            IniWrite(WR, ptf["monitorsINI"], A_Index, "Right")
-            IniWrite(WB, ptf["monitorsINI"], A_Index, "Bottom")
+        write(WL, WT, WR, WB, index) {
+            IniWrite(WL, ptf["monitorsINI"], index, "Left")
+            IniWrite(WT, ptf["monitorsINI"], index, "Top")
+            IniWrite(WR, ptf["monitorsINI"], index, "Right")
+            IniWrite(WB, ptf["monitorsINI"], index, "Bottom")
         }
         ;// msgbox function
         alrtmsgbox() {
@@ -991,7 +991,7 @@ class Startup {
                 loop MonitorCount {
                     ;// log initial data
                     MonitorGetWorkArea(A_Index, &WL, &WT, &WR, &WB)
-                    write(WL, WT, WR, WB)
+                    write(WL, WT, WR, WB, A_Index)
                 }
                 return
             }
@@ -1013,10 +1013,10 @@ class Startup {
         loop MonitorCount {
             ;// this loop is cross referencing the rest of the data
             MonitorGetWorkArea(A_Index, &WL, &WT, &WR, &WB)
-            left   := IniRead(ptf["monitorsINI"], A_Index, "Left")
-            top    := IniRead(ptf["monitorsINI"], A_Index, "Top")
-            right  := IniRead(ptf["monitorsINI"], A_Index, "Right")
-            bottom := IniRead(ptf["monitorsINI"], A_Index, "Bottom")
+            left   := IniRead(ptf["monitorsINI"], A_Index, "Left",   "")
+            top    := IniRead(ptf["monitorsINI"], A_Index, "Top",    "")
+            right  := IniRead(ptf["monitorsINI"], A_Index, "Right",  "")
+            bottom := IniRead(ptf["monitorsINI"], A_Index, "Bottom", "")
             if( ;// if nothing has changed, continue
                 left   = WL &&
                 top    = WT &&
@@ -1032,7 +1032,7 @@ class Startup {
                 save := true
             }
             ;// log new values
-            write(WL, WT, WR, WB)
+            write(WL, WT, WR, WB, A_Index)
         }
     }
 

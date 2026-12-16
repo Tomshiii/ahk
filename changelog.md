@@ -10,6 +10,7 @@ This release brings along some basic localisation support for *most* `AE`/`Premi
     - Adjustable in `settingsGUI()`
 - ✅ Fixed `premUIA_Values {` failing to determine the `Project` window in Premiere v27.1
 - ✅ Fixed `switchTo.windowSpy()` not refocusing `Window Spy` if already open
+- ✅ Fixed `startup().monitorAlert()` failing to add new monitors
 - 📋 `ffmpeg().all_XtoY()` now shows `Notify` progress bars
 - 📋 `clip.search()` now accepts parameter `searchString`
 
