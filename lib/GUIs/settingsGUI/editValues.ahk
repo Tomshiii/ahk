@@ -18,8 +18,8 @@ class set_Edit_Val {
     }
     static autoSave := {
         control: "autoSave",                  EditPos: "xs Y+3",
-        scriptText: "``autosave.ahk``",       textPos: "X+5 Y+-20",
-        otherText: " save rate (min)",        otherTextPos: "X+1",
+        scriptText: "Save rate",       textPos: "X+5 Y+-20",
+        otherText: "(min)",        otherTextPos: "X+1",
         iniInput: "autosave MIN",             colour: "c4141d5",
         textControl: "autoSaveText",          Bind: "autosave.ahk",
         objName: "autoSave",                  UpDownOpt: "Range1-60"
@@ -35,14 +35,14 @@ class set_Edit_Val {
     static MIC := {
         control: "MIC",                                 EditPos: "xs Y+10",
         scriptText: "``Multi-Instance Close.ahk``",     textPos: "X+5 Y+-28",
-        otherText: " check rate (sec)",                 otherTextPos: "Y+-1",
+        otherText: "Check rate (sec)",                 otherTextPos: "Y+-1",
         iniInput: "multi SEC",                          colour: "cc742c7",
         textControl: "MICText",                         Bind: "Multi-Instance Close.ahk",
         objName: "--",                                  UpDownOpt: "Range1-999"
     }
     static delayPlayback := {
         control: "delayPlaybackMS",                     EditPos: "xs Y+4",
-        scriptText: "``prem.delayPlayback()``",         textPos: "X+5 Y+-26",
+        scriptText: "``delayPlayback()``",         textPos: "X+5 Y+-26",
         otherText: " ``ms`` delay",                     otherTextPos: "Y+2",
         iniInput: "delayPlaybackMS",                    colour: "c753288",
         textControl: "delayPlaybackMS_txt",             Bind: "",
@@ -50,7 +50,7 @@ class set_Edit_Val {
     }
     static toggleEnabledIgnore := {
         control: "toggleEnabledIgnore",                 EditPos: "xs Y+4",
-        scriptText: "``prem.toggleEnabled()``",         textPos: "X+5 Y+-26",
+        scriptText: "``toggleEnabled()``",         textPos: "X+5 Y+-26",
         otherText: " ``ignore`` value (+offset)",                 otherTextPos: "Y+2",
         iniInput: "toggleEnabled ignore",               colour: "c753288",
         textControl: "toggleEnabledIgnore_txt",         Bind: "",
@@ -58,7 +58,7 @@ class set_Edit_Val {
     }
     static toggleEnabledOffset := {
         control: "toggleEnabledOffset",                 EditPos: "xs Y+4",
-        scriptText: "``prem.toggleEnabled()``",         textPos: "X+5 Y+-26",
+        scriptText: "``toggleEnabled()``",         textPos: "X+5 Y+-26",
         otherText: " ``offset`` value",                 otherTextPos: "Y+2",
         iniInput: "toggleEnabled offset",               colour: "c753288",
         textControl: "toggleEnabledOffset_txt",         Bind: "",

@@ -1,7 +1,7 @@
 /************************************************************************
  * @author tomshi
- * @date 2026/12/17
- * @version 3.0.0
+ * @date 2026/12/18
+ * @version 3.0.1
  ***********************************************************************/
 ; { \\ #Includes
 #Include '%A_Appdata%\tomshi\lib'
@@ -517,7 +517,6 @@ settingsGUI()
 
             heading("PremiereRemote & UIA")
             addToggle("Remote_show_Icon",   "showRemoteicon", "E930")
-            addToggle("Remote_ignore_uxp",  "RemoteignoreUXP", "E930")
             addToggle("Set_UIA_on_reload",  "UIAonReload",    "E713")
 
             heading("prem functions")
@@ -613,8 +612,7 @@ settingsGUI()
 
 
     /** appends Reload / Hard Reset / Close to the bottom of the page rail */
-    addSidebarButtons(*)
-    {
+    addSidebarButtons(*) {
         buttons := [["side_reload", "E72C", "Reload", "reload"],
                     ["side_hard",   "E777", "Hard Reset", "hard"],
                     ["side_close",  "E711", "Close", ""]]
@@ -630,8 +628,7 @@ settingsGUI()
     ;//! MENU BAR / STATUS BAR / CLOSING
     ;==================================================================================================================================
 
-    openDir(*)
-    {
+    openDir(*) {
         dirName := obj.SplitPath(workDir)
         if WinExist("ahk_exe explorer.exe " dirName.NameNoExt)
             WinActivate("ahk_exe explorer.exe " dirName.NameNoExt)
@@ -644,7 +641,7 @@ settingsGUI()
         g.Status("state", "Scripts " state)
     }
 
-    /** runs however the window gets closed (the close button, Escape, Alt+F4, the buttons on the last page...) */
+    /** runs however the window gets closed */
     onClose(*) {
         SetTimer(statecheck, 0)
     }

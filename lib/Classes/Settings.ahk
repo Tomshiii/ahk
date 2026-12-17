@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to create & interact with `settings.ini`
  * @author tomshi
- * @date 2026/12/11
- * @version 1.5.5
+ * @date 2026/12/17
+ * @version 1.5.6
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -66,7 +66,7 @@ class UserPref {
         "checklist_hotkeys", "true", "checklist_tooltip", "true", "checklist_wait", "false",
         "tooltip", "true", "disc_disable_autoreply", "true", "adobeExeOverride", "true",
         "Use_Thio_MButton", "false", "Use_MButton", "true",
-        "Set_UIA_on_reload", "true", "Remote_show_Icon", "true", "Remote_ignore_uxp", "false", "autosave_ae_bg_save", "true",
+        "Set_UIA_on_reload", "true", "Remote_show_Icon", "true", "autosave_ae_bg_save", "true",
 
         ;// [Adjust]
         "adobe_GB", 100, "adobe_FS", 2,
@@ -75,7 +75,7 @@ class UserPref {
         "premVer", "v26.2", "aeVer", "v26.0", "psVer", "25.5", "resolveVer", "v18.5",
         "premIsBeta", "false", "aeIsBeta", "false", "psIsBeta", "false",
         "premCache", A_AppData "\Adobe\Common", "aeCache", A_AppData "\Adobe\Common",
-        "premDefaultTheme", "Darkest", "premSwapSequencesLimit", 3,
+        "premDefaultTheme", "Darkest",
         "alternate_MButton_Key", "~F18",
         "toggleEnabled_ignore", "5", "toggleEnabled_offset", "0", "delayPlaybackMS", "850",
 
@@ -333,7 +333,6 @@ class UserPref {
         adobeExeOverride={}
         Set UIA on reload={}
         Remote show Icon={}
-        Remote ignore uxp={}
         Use Thio MButton={}
         Use MButton={}
 
@@ -348,7 +347,6 @@ class UserPref {
         ps year={}
         premVer={}
         premIsBeta={}
-        premSwapSequencesLimit={}
         aeVer={}
         aeIsBeta={}
         psVer={}

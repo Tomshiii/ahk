@@ -1,10 +1,11 @@
 # <> Release 2.22.0 - Basic Localisation Support
 This release brings along some basic localisation support for *most* `AE`/`Premiere` functions. I cannot guarantee that this localisation extends through my entire repo, but some, if not most functions should now work regardless of which language `AE`/`Premiere` is currently using.
+***
 
 ## settingsGUI()
 This release contains a brand new `settingsGUI()` that takes advantage of [`AxAHK`](<https://github.com/owhs/AxAHK>) to make a sleek modern looking GUI.  
 Give it a try!
-<img width="934" height="714" alt="image" src="https://github.com/user-attachments/assets/02b872c5-deca-40dd-b4a5-4cae41891dfc" />
+<img width="467" height="357" alt="image" src="https://github.com/user-attachments/assets/02b872c5-deca-40dd-b4a5-4cae41891dfc" />
 
 ## Functions
 - ✏️ Added `AdobeDict {`, `PluginDict {`
