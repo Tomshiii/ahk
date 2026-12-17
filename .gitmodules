@@ -7,3 +7,6 @@
 [submodule "lib/Other/ThioJoe"]
 	path = lib/Other/ThioJoe
 	url = https://github.com/Tomshiii/ThioJoe-AHK-Scripts
+[submodule "lib/Other/AxAHK"]
+	path = lib/Other/AxAHK
+	url = https://github.com/Tomshiii/AxAHK

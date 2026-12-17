@@ -1,13 +1,12 @@
 /************************************************************************
  * @author tomshi
- * @date 2026/12/09
- * @version 2.4.25
+ * @date 2026/12/17
+ * @version 3.0.0
  ***********************************************************************/
 ; { \\ #Includes
 #Include '%A_Appdata%\tomshi\lib'
 #Include Classes\Settings.ahk
 #Include GUIs\tomshiBasic.ahk
-#Include GUIs\gameCheckGUI.ahk
 #Include GUIs\settingsGUI\editValues.ahk
 #Include Classes\dark.ahk
 #Include Classes\tool.ahk
@@ -20,15 +19,18 @@
 #Include Classes\notifyExt.ahk
 #Include Other\Notify\Notify.ahk
 #Include Other\Array.ahk
+#Include Other\AxAHK\lib\AxGui.ahk
 #Include Functions\refreshWin.ahk
 #Include Functions\detect.ahk
 #Include Functions\checkInternet.ahk
 #Include Functions\generateAdobeShortcut.ahk
 ;}
 
-
 /**
  * A GUI window to allow the user to toggle settings contained within the `settings.ini` file
+ *
+ * This window is built with `AxAHK` (https://github.com/owhs/axahk). \
+ * Every change is written to `settings.ini` the moment it is made.
 */
 settingsGUI()
 {
@@ -47,59 +49,7 @@ settingsGUI()
     setJSON := JSON.parse(readSet,, false)
     UserSettings := CLSID_Objs.load("UserSettings")
 
-    ;// menubar
-    FileMenu := Menu()
-    FileMenu.Add("&Add Game to ``gameCheck.ahk```tCtrl+A", menu_AddGame)
-    openMenu := Menu()
-    openMenu.Add("&settings.ini`tCtrl+i", menu_Openini)
-    openMenu.Add("&Wiki", (*) => MsgBox("Not implemented"))
-    openMenu.Disable("&Wiki")
-    openMenu.Add("&Settings Cheat Sheet`tCtrl+S", openWiki.Bind("cheat"))
-    openMenu.Add("&Wiki Dir`tCtrl+O", openWiki.Bind("local"))
-    openMenu.Add("&Wiki Web`tCtrl+W", openWiki.Bind("web"))
-    editorsMenu := Menu()
-    editorsMenu.Add("&Adobe", (*) => MsgBox("Not implemented"))
-    editorsMenu.Disable("&Adobe")
-    editorsMenu.Add("&After Effects", menu_Adobe.bind("AE"))
-    editorsMenu.Add("&Premiere", menu_Adobe.bind("Premiere"))
-    ; editorsMenu.Add("&Photoshop", menu_Adobe.bind("Photoshop")) ;// call a different gui
-    ; editorsMenu.Add("&Resolve", ) ;// call a different gui
-    othersMenu := Menu()
-    othersMenu.Add("&Thio MButton Script", menu_Thio.Bind())
-    ;// define the entire menubar
-    bar := MenuBar()
-    bar.Add("&File", FileMenu)
-    bar.Add("&Open", openMenu)
-    bar.Add("&Editors", editorsMenu)
-    bar.Add("&Other Settings", OthersMenu)
-
-    openWiki(which, *) {
-        openWikiPage(title, link) {
-            checkInt := checkInternet()
-            if !checkInt {
-                tool.Cust("It doesn't appear like you have an active internet connection", 2.0)
-                tool.Cust("The page will run just incase", 2.0,, 20, 2)
-            }
-            if WinExist(title)
-                WinActivate(title)
-            else
-                Run(link)
-        }
-        switch which {
-            case "local":
-                if WinExist("Wiki explorer.exe")
-                    WinActivate("Wiki explorer.exe")
-                else {
-                    if !DirExist(ptf.Wiki "\Latest")
-                        return
-                    Run(ptf.Wiki "\Latest")
-                }
-            case "web": openWikiPage("Home · Tomshiii/ahk Wiki", "https://github.com/Tomshiii/ahk/wiki")
-            case "cheat": openWikiPage("settingsGUI() · Tomshiii/ahk Wiki", "https://github.com/Tomshiii/ahk/wiki/settingsGUI()")
-        }
-    }
-
-    try { ;attempting to grab window information on the active window for `menu_AddGame()`
+    try { ;attempting to grab window information on the active window for the `Add game` fields on the `Scripts` page
         winProcc := WinGetProcessName("A")
         winTitle := WinGet.Title()
     } catch {
@@ -109,287 +59,578 @@ settingsGUI()
 
     darkMode := UserSettings.dark_mode
     version  := UserSettings.version
-
-    ;gameCheckGUI
-    gameTitle := "Add game to gameCheck.ahk" ;// used in winwaits
-    gameCheckSettingGUI := gameCheckGUI(version, winTitle, winProcc)
-    if WinExist("Settings " version)
+    mainTitle := "Settings " version
+    if WinExist(mainTitle)
         return
-    settingsGUI := tomshiBasic(,, "+Resize +MinSize250x AlwaysOnTop", "Settings " version)
-    SetTimer(resize, -10)
-    resize() => settingsGUI.Opt("-Resize")
+
+    workDir := FileRead(A_AppData "\tomshi\installDir")
+
+    g := AxGui({
+        Title: mainTitle,
+        Icon: ptf.rootDir "\Support Files\Icons\core func.ico",  ;// title bar icon
+        Width: 920, Height: 700,
+        MinWidth: 780, MinHeight: 560,
+        Theme: (darkMode = true) ? "dark" : "light",
+        MaximizeBox: false,
+        EscapeCloses: true,
+        ExitOnClose: false, ;// this is a function inside a running script, closing it must NOT end the script
+        AutoRestart: false, ;// see the note about `tools\RegisterBrowserEmulation.ahk` in the AxAHK readme
+        ;// row descriptions are one line with an ellipsis by default - let them wrap & keep the newlines from `values.json`
+        Css: ".card-row .desc { white-space: pre-line; overflow: visible; text-overflow: clip; }"
+    })
 
     ;----------------------------------------------------------------------------------------------------------------------------------
-    ;//! Top Titles
-    settingsGUI.AddText("W100 H20 xs Y7", "✔️ Toggle").SetFont("S13 Bold")
-    settingsGUI.AddText("W100 H20 x+366", "↩ Adjust").SetFont("S13 Bold")
-    settingsGUI.AddButton("W23 H22 x+130", "❓").OnEvent("Click", (*) => (Run("https://github.com/Tomshiii/ahk/wiki/settingsGUI()")))
+    ;//! MENU BAR & STATUS BAR
+    /* g.AddMenuBar([
+        {Title: "&File", Items: [
+            ["&Add game to gameCheck.ahk…", (*) => g.ShowPage("scripts")],
+            "-",
+            ["&Close", closeAnd.Bind("")]
+        ]},
+        {Title: "&Open", Items: [
+            ["&settings.ini", menu_Openini],
+            ["&Settings Cheat Sheet", openWiki.Bind("cheat")],
+            ["&Wiki Dir", openWiki.Bind("local")],
+            ["&Wiki Web", openWiki.Bind("web")]
+        ]}
+    ]) */
+    g.AddStatusBar([
+        {Id: "dir",   Text: "Current working dir: " workDir, Icon: "E838", Grow: true, Tip: "Open the working directory", Click: openDir},
+        {Id: "state", Text: "Scripts " (A_IsSuspended = 0 ? "Active" : "Suspended"), Icon: "E930", Width: 150}
+    ])
 
     ;----------------------------------------------------------------------------------------------------------------------------------
-    ;//! checkboxes
+    ;//! PAGE: GENERAL
+    g.AddPage("general", "General", "E713")
 
-    ;// update check
-    checkVal := UserSettings.update_check = "stop" ? "-1" : UserSettings.update_check
-    updateCheckToggle := settingsGUI.Add("Checkbox", "Check3 Checked" checkVal " section xs+1 Y+5", setJSON.updateCheck.title)
-    updateCheckToggle.ToolTip := (checkVal != true && checkVal != false)
-            ? setJSON.updateCheck.tooltip.stop
-            : (checkval = true) ?  setJSON.updateCheck.tooltip.true : setJSON.updateCheck.tooltip.false
-    updateCheckToggle.OnEvent("Click", update)
-    update(*)
-    {
-        ToolTip("")
-        switch updateCheckToggle.Value {
-            case 1: ;true
-                UserSettings.update_check := true
-                updateCheckToggle.ToolTip := setJSON.updateCheck.tooltip.true
-                if UserSettings.beta_update_check = true
-                    betaupdateCheckToggle.Value := 1
-            case -1: ;false
-                UserSettings.update_check := false
-                updateCheckToggle.ToolTip := setJSON.updateCheck.tooltip.false
-                if UserSettings.beta_update_check = true
-                    betaupdateCheckToggle.Value := 1
-            case 0: ;stop
-                betaupdateCheckToggle.Value := 0
-                UserSettings.update_check := "stop"
-                updateCheckToggle.ToolTip := setJSON.updateCheck.tooltip.stop
-        }
-    }
+    heading("Appearance")
+    ;// dark mode toggle - the only setting that can also be `disabled` (OS too old)
+    darkState := (darkMode = "disabled") ? "stop" : (isOn(darkMode) ? "true" : "false")
+    g.AddRow("vrow_dark_mode Icon=E706", jTitle("dark"), jTip("dark", darkState))
+    darkSw := g.AddSwitch("vdark_mode" (isOn(darkMode) ? " Checked" : ""))
+    g.Use()
+    darkSw.OnChange(darkToggled)
+    if darkMode = "disabled"
+        setEnabled(darkSw, false)
+
+    heading("Startup")
+    addToggle("run_at_startup",          "startup",                 "E7E8",, startupToggled)
+    addToggle("show_adobe_vers_startup", "show_adobe_vers_startup", "E946")
+
+    heading("Adobe")
+    addToggle("adobeExeOverride", "adobeExeOverride", "E713")
+
+    heading("Discord")
+    addToggle("disc_disable_autoreply", "discAutoReply", "E8BD")
+
+    ;----------------------------------------------------------------------------------------------------------------------------------
+    ;//! PAGE: UPDATES
+    g.AddPage("updates", "Updates", "E895")
+
+    heading("Script updates")
+    ;// update check - three states (`true`, `false` or `"stop"`)
+    updState := UserSettings.update_check
+    updKey   := (updState = "stop") ? "stop" : (isOn(updState) ? "true" : "false")
+    g.AddRow("vrow_update_check Icon=E895", jTitle("updateCheck"), jTip("updateCheck", updKey))
+    g.AddSegmented("vupdate_check Choose" ((updKey = "true") ? 1 : (updKey = "false") ? 2 : 3), "true:On|false:Silent|stop:Off")
+        .OnChange(updateChanged)
+    g.Use()
 
     ;// check for PreReleases
-    betaStart := false ;if the user enables the check for beta updates, we want my main script to reload on exit.
-    betaupdateCheckToggle := (UserSettings.beta_update_check = true && updateCheckToggle.Value != 0)
-                            ? settingsGUI.Add("Checkbox", "Checked1 xs Y+5", "Check for Pre-Releases")
-                            : settingsGUI.Add("Checkbox", "Checked0 xs Y+5", "Check for Pre-Releases")
-    betaupdateCheckToggle.OnEvent("Click", betaupdate)
-    betaupdate(*)
-    {
-        switch betaupdateCheckToggle.Value {
-            case 1 && (updateCheckToggle.Value != 0):
-                betaStart := true
-                UserSettings.beta_update_check := true
-            default:
-                betaupdateCheckToggle.Value := 0
-                betaStart := false
-                UserSettings.beta_update_check := false
+    betaStopped := (updKey = "stop")
+    betaOn := !betaStopped && isOn(UserSettings.beta_update_check)
+    g.AddRow("vrow_beta_update_check Icon=E7BA", "Check for Pre-Releases", "Also look for pre-release versions (requires update checks to be on)")
+    betaSw := g.AddSwitch("vbeta_update_check" (betaOn ? " Checked" : ""))
+    g.Use()
+    betaSw.OnChange(betaChanged)
+    if betaStopped
+        setEnabled(betaSw, false)
+
+    heading("Other update checks")
+    addToggle("ahk_update_check",     "ahkUpdate",     "E895")
+    addToggle("lib_update_check",     "libUpdate",     "E895")
+    addToggle("package_update_check", "packageUpdate", "E895")
+    addToggle("update_adobe_vers",    "versUpdate",    "E895")
+    addToggle("update_git",           "gitUpdate",     "E895")
+
+    ;----------------------------------------------------------------------------------------------------------------------------------
+    ;//! PAGE: SCRIPTS
+    ;// the number rows are generated from `editValues.ahk`
+    numberVals := Map()
+    for name, val in set_Edit_Val.OwnProps() {
+        if IsObject(val) && val.HasOwnProp("control")
+            numberVals[val.control] := val
+    }
+
+    g.AddPage("scripts", "Scripts", "E756")
+
+    heading("autosave.ahk")
+    addToggle("autosave_ae_bg_save",         "autosaveAeBgSave",         "E74E", "autosave")
+    addToggle("autosave_always_save",        "autosaveAlwaysSave",       "E74E", "autosave")
+    addToggle("autosave_beep",               "autosaveBeep",             "E74E", "autosave")
+    addToggle("autosave_check_mouse",        "autosaveMouse",            "E74E", "autosave")
+    addToggle("autosave_restart_playback",   "autosaveRestartPlayback",  "E74E", "autosave")
+    addToggle("autosave_save_override",      "autosaveOverride",         "E74E", "autosave")
+    addNumber(numberVals["autoSave"], "E916")
+
+    heading("checklist.ahk")
+    addToggle("checklist_hotkeys", "checklistHotkeys", "E762",, checklistNote)
+    addToggle("checklist_tooltip", "checklistTooltip", "E762",, checklistNote)
+
+    heading("Timers & limits")
+    addNumber(numberVals["adobeTemp"],  "E74D")
+    addNumber(numberVals["adobeFS"],    "E916")
+    addNumber(numberVals["gameCheck"],  "E916")
+    addNumber(numberVals["MIC"],        "E916")
+
+    heading("Add game to gameCheck.ahk")
+    g.AddText("Fill Caption", "Format: GameTitle ahk_exe game.exe  (eg. Minecraft ahk_exe javaw.exe).`nTry to remove anything from the title that is likely to change, such as version numbers. The fields are filled in from the window that was active before this one opened - if they're wrong, enter the correct info (WindowSpy, which comes with AHK, can find it).")
+    g.AddRow("Icon=E7FC", "Game Title", "The (stable part of the) window title")
+    gameTitleBox := g.AddEdit("vgameTitle w340", winTitle)
+    g.Use()
+    g.AddRow("Icon=E756", "Process Name", "The window's process")
+    gameProcBox := g.AddEdit("vgameProcess w340", "ahk_exe " winProcc)
+    g.Use()
+    g.AddRow("Icon=E710", "Add to gameCheck.ahk", "Appends the game to your Game List")
+    g.AddButton("Accent w110", "Add").OnEvent("Click", addGame)
+    g.Use()
+
+    thioSection()
+
+    ;----------------------------------------------------------------------------------------------------------------------------------
+    ;//! PAGES: PREMIERE & AFTER EFFECTS
+    adobePage("Premiere")
+    adobePage("AE")
+
+    ;----------------------------------------------------------------------------------------------------------------------------------
+    ;//! SIDEBAR BUTTONS: Reload / Hard Reset / Close (pinned to the bottom of the rail)
+    ;// these are nav items without a `data-page`, so the rail leaves their clicks alone. `.nav-gap` pushes them to the bottom
+    g.OnReady(addSidebarButtons)
+
+    ;----------------------------------------------------------------------------------------------------------------------------------
+    g.OnClose(onClose)
+    g.Show()
+    ; g.AlwaysOnTop(true)
+    SetTimer(statecheck, 1000)
+
+
+    ;==================================================================================================================================
+    ;//! HELPERS
+    ;==================================================================================================================================
+
+    /** strips the backticks (used for emphasis in `values.json` & `editValues.ahk`) and trims */
+    clean(text) => Trim(StrReplace(text, "``", ""))
+
+    /** `settings.ini` stores `true`/`false` as real booleans (and sometimes `"disabled"` or `"stop"`), this returns whether it is `true` */
+    isOn(val) => (val = 1 || val = "true")
+
+    /** the title of a setting from `values.json` */
+    jTitle(key) {
+        try return clean(setJSON.%key%.title)
+        return key
+    }
+
+    /**
+     * the description of a setting from `values.json`
+     * @param {String} key the `values.json` key
+     * @param {String} state `"true"`, `"false"` or `"stop"`
+     */
+    jTip(key, state) {
+        try return clean(setJSON.%key%.tooltip.%state%)
+        return ""
+    }
+
+    /** a small heading that sits above a group of rows */
+    heading(text) => g.AddText('Fill Style="font-weight:600;margin:14px 0 2px;"', text)
+
+    /** changes the second line of a setting row (needs the window to exist) */
+    setDesc(rowID, text) {
+        try g.El(rowID).querySelector(".desc").innerText := text
+    }
+
+    /** enables/disables a control. The library only restyles some controls, so the real element is disabled as well */
+    setEnabled(ctl, on) {
+        g.OnReady(apply)
+        apply(*) {
+            try ctl.Enabled := on
+            try ctl._Input().disabled := !on
+            try ctl.Style("opacity", on ? "1" : ".45")
         }
     }
 
-    ;// lib update check
-    settingsGUI.AddCheckbox("vahkCheck Checked" UserSettings.ahk_update_check " Y+5", setJSON.ahkUpdate.title).OnEvent("Click", toggle.Bind("ahk update check", "", ""))
-    settingsGUI["ahkCheck"].ToolTip := (UserSettings.ahk_update_check = true) ? setJSON.ahkUpdate.tooltip.true : setJSON.ahkUpdate.tooltip.false
-
-    ;// lib update check
-    settingsGUI.AddCheckbox("vlibCheck Checked" UserSettings.lib_update_check " Y+5", setJSON.libUpdate.title).OnEvent("Click", toggle.Bind("lib update check", "", ""))
-    settingsGUI["libCheck"].ToolTip := (UserSettings.lib_update_check = true) ? setJSON.libUpdate.tooltip.true : setJSON.libUpdate.tooltip.false
-
-    ;// package update check
-    settingsGUI.AddCheckbox("vpackageCheck Checked" UserSettings.package_update_check " Y+5", setJSON.packageUpdate.title).OnEvent("Click", toggle.Bind("package update check", "", ""))
-    settingsGUI["packageCheck"].ToolTip := (UserSettings.package_update_check = true) ? setJSON.packageUpdate.tooltip.true : setJSON.packageUpdate.tooltip.false
-
-    ;// adobe vers check
-    settingsGUI.AddCheckbox("vVersCheck Checked" UserSettings.update_adobe_vers " Y+5", setJSON.versUpdate.title).OnEvent("Click", toggle.Bind("update adobe vers", "", ""))
-    settingsGUI["VersCheck"].ToolTip := (UserSettings.update_adobe_vers = true) ? setJSON.versUpdate.tooltip.true : setJSON.versUpdate.tooltip.false
-
-    ;// git update check
-    settingsGUI.AddCheckbox("vgitCheck Checked" UserSettings.update_git " Y+5", setJSON.gitUpdate.title).OnEvent("Click", toggle.Bind("update git", "", ""))
-    settingsGUI["gitCheck"].ToolTip := (UserSettings.update_git = true) ? setJSON.gitUpdate.tooltip.true : setJSON.gitUpdate.tooltip.false
-
-
-    ;// adobe version override
-    settingsGUI.AddCheckbox("vadobeExeOverride Checked" UserSettings.adobeExeOverride " Y+15", setJSON.adobeExeOverride.title).OnEvent("Click", toggle.Bind("adobeExeOverride", "", ""))
-    settingsGUI["adobeExeOverride"].ToolTip := (UserSettings.adobeExeOverride = true) ? setJSON.adobeExeOverride.tooltip.true : setJSON.adobeExeOverride.tooltip.false
-
-    ;// dark mode toggle
-    settingsGUI.AddCheckbox("vdarkCheck Checked" UserSettings.dark_mode " Y+5", setJSON.dark.title).OnEvent("Click", darkToggle)
-    switch UserSettings.dark_mode {
-        case true:  settingsGUI["darkCheck"].ToolTip := setJSON.dark.tooltip.true
-        case false: settingsGUI["darkCheck"].ToolTip := setJSON.dark.tooltip.false
-        case "disabled":
-            settingsGUI["darkCheck"].ToolTip := setJSON.dark.tooltip.disabled
-            settingsGUI["darkCheck"].Opt("+Disabled")
+    /** switches a switch from the script (the library doesn't update its On/Off label when it is set from code) */
+    setSwitch(ctl, on) {
+        ctl.Value := on ? 1 : 0
+        try ctl.El.querySelector(".sw-label").innerText := on ? "On" : "Off"
     }
-    darkToggle(*)
-    {
-        ToolTip("")
-        UserSettings.dark_mode := (settingsGUI["darkCheck"].Value = 1) ? true : false
-        settingsGUI["darkCheck"].ToolTip := (settingsGUI["darkCheck"].Value = 1) ? setJSON.dark.tooltip.true : setJSON.dark.tooltip.false
-        if (settingsGUI["darkCheck"].Value = 1) {
-            tool.Cust(setJSON.dark.tooltip.true, 2000)
-            goDark()
+
+    /**
+     * adds a setting row with a switch on the right
+     * @param {String} ini the `settings.ini` key (with underscores)
+     * @param {String} jsonKey the key in `values.json` that holds the title & descriptions
+     * @param {String} icon a `Segoe Fluent Icons` code
+     * @param {String} objName only used by the `autosave.ahk` settings, which are also sent to the running script
+     * @param {Func} extra an optional function that is called with `(value, ctl)` after the setting is saved
+     * @returns {Object} the switch
+     */
+    addToggle(ini, jsonKey, icon, objName := "", extra := "") {
+        on := isOn(UserSettings.%ini%)
+        rowID := "row_" ini
+        g.AddRow("v" rowID " Icon=" icon, jTitle(jsonKey), jTip(jsonKey, on ? "true" : "false"))
+        sw := g.AddSwitch("v" ini (on ? " Checked" : ""))
+        g.Use()
+        sw.OnChange(toggled.Bind(ini, jsonKey, objName, rowID, extra))
+        return sw
+    }
+
+    /** the logic that every `addToggle()` switch shares */
+    toggled(ini, jsonKey, objName, rowID, extra, ctl, value, *) {
+        detect()
+        UserSettings.%ini% := (value = 1) ? true : false
+        setDesc(rowID, jTip(jsonKey, (value = 1) ? "true" : "false"))
+        if (objName != "" && WinExist("autosave.ahk - AutoHotkey"))
+            WM.Send_WM_COPYDATA(ini "," value "," objName, "autosave.ahk")
+        if IsObject(extra)
+            extra(value, ctl)
+    }
+
+    /**
+     * adds a setting row with a number box on the right, generated from an entry in `editValues.ahk`
+     * @param {Object} v one of the objects within `set_Edit_Val`
+     * @param {String} icon a `Segoe Fluent Icons` code
+     */
+    addNumber(v, icon := "E916") {
+        iniVar := StrReplace(v.iniInput, A_Space, "_")
+        RegExMatch(v.UpDownOpt, "Range(-?\d+)-(\d+)", &range)
+        unit := ""
+        if RegExMatch(v.otherText, "\((GB|sec|min)\)", &u)
+            unit := " " u[1]
+        else if InStr(v.otherText, "ms")
+            unit := " ms"
+        g.AddRow("vrow_" v.control " Icon=" icon, clean(v.scriptText), clean(v.otherText))
+        num := g.AddNumber("v" v.control " w120 Min=" range[1] " Max=" range[2] " Step=1" (unit != "" ? ' Suffix="' unit '"' : ""), UserSettings.%iniVar%)
+        g.Use()
+        num.OnChange(numberChanged.Bind(v.Bind, v.iniInput, v.objName, Integer(range[1]), Integer(range[2])))
+    }
+
+    /** the logic that every `addNumber()` box shares */
+    numberChanged(script, ini, objName, lo, hi, ctl, value, *) {
+        if !IsInteger(value)
             return
-        }
-        ;// dark mode is false
-        tool.Cust(setJSON.dark.tooltip.false, 2000)
-        goDark(false, "Light")
-    }
-
-    ;// disc disable autoreply
-    settingsGUI.AddCheckbox("vdiscAutoReply Checked" UserSettings.disc_disable_autoreply " Y+5", setJSON.discAutoReply.title).OnEvent("Click", toggle.Bind("disc disable autoreply", "", ""))
-    settingsGUI["discAutoReply"].ToolTip := (UserSettings.disc_disable_autoreply = true) ? setJSON.discAutoReply.tooltip.true : setJSON.discAutoReply.tooltip.false
-
-    ;// run at startup
-    settingsGUI.AddCheckbox("vstartup Checked" UserSettings.run_at_startup " Y+5", setJSON.startup.title).OnEvent("Click", toggle.Bind("run at startup", "", ""))
-    settingsGUI["startup"].ToolTip := (UserSettings.run_at_startup = true) ? setJSON.startup.tooltip.true : setJSON.startup.tooltip.false
-
-    ;// show adobe vers on startup
-    settingsGUI.AddCheckbox("vadobeVersStartup Checked" UserSettings.show_adobe_vers_startup " Y+5", setJSON.show_adobe_vers_startup.title).OnEvent("Click", toggle.Bind("show adobe vers startup", "", ""))
-    settingsGUI["adobeVersStartup"].ToolTip := (UserSettings.show_adobe_vers_startup = true) ? setJSON.show_adobe_vers_startup.tooltip.true : setJSON.show_adobe_vers_startup.tooltip.false
-
-    ;----------------------------------------------------------------------------------------------------------------------------------
-    ;//! script checkboxes
-
-    ;// autosave ae bg save
-    settingsGUI.AddCheckbox("vautosaveAeBgSave Checked" UserSettings.autosave_ae_bg_save " xs+230 ys Section", setJSON.autosaveAeBgSave.title).OnEvent("Click", toggle.Bind("autosave_ae_bg_save", "autosave", ""))
-    settingsGUI["autosaveAeBgSave"].ToolTip := (UserSettings.autosave_ae_bg_save = true) ? setJSON.autosaveAeBgSave.tooltip.true : setJSON.autosaveAeBgSave.tooltip.false
-
-    ;// autosave always save
-    settingsGUI.AddCheckbox("vautosaveAlwaysSave Checked" UserSettings.autosave_always_save " Y+5", setJSON.autosaveAlwaysSave.title).OnEvent("Click", toggle.Bind("autosave always save", "autosave", ""))
-    settingsGUI["autosaveAlwaysSave"].ToolTip := (UserSettings.autosave_always_save = true) ? setJSON.autosaveAlwaysSave.tooltip.true : setJSON.autosaveAlwaysSave.tooltip.false
-
-    ;// autosave beep
-    settingsGUI.AddCheckbox("vautosaveBeep Checked" UserSettings.autosave_beep " Y+5", setJSON.autosaveBeep.title).OnEvent("Click", toggle.Bind("autosave beep", "autosave", ""))
-    settingsGUI["autosaveBeep"].ToolTip := (UserSettings.autosave_beep = true) ? setJSON.autosaveBeep.tooltip.true : setJSON.autosaveBeep.tooltip.false
-
-    ;// autosave check mouse
-    settingsGUI.AddCheckbox("vautosaveMouse Checked" UserSettings.autosave_check_mouse " Y+5", setJSON.autosaveMouse.title).OnEvent("Click", toggle.Bind("autosave check mouse", "autosave", ""))
-    settingsGUI["autosaveMouse"].ToolTip := (UserSettings.autosave_check_mouse = true) ? setJSON.autosaveMouse.tooltip.true : setJSON.autosaveMouse.tooltip.false
-
-    ;// autosave restart playback
-    settingsGUI.AddCheckbox("vautosaveRestartPlayback Checked" UserSettings.autosave_restart_playback " Y+5", setJSON.autosaveRestartPlayback.title).OnEvent("Click", toggle.Bind("autosave restart playback", "autosave", ""))
-    settingsGUI["autosaveRestartPlayback"].ToolTip := (UserSettings.autosave_restart_playback = true) ? setJSON.autosaveRestartPlayback.tooltip.true : setJSON.autosaveRestartPlayback.tooltip.false
-
-    ;// autosave save override
-    settingsGUI.AddCheckbox("vautosaveOverride Checked" UserSettings.autosave_save_override " Y+5", setJSON.autosaveOverride.title).OnEvent("Click", toggle.Bind("autosave save override", "autosave", ""))
-    settingsGUI["autosaveOverride"].ToolTip := (UserSettings.autosave_save_override = true) ? setJSON.autosaveOverride.tooltip.true : setJSON.autosaveOverride.tooltip.false
-
-    /**
-     * This function handles the logic for a few checkboxes
-     * @param {any} ini is the name of the ini `Key` you wish to be toggles
-     * @param {string} objName used for `autosave` settings. must be either "autosave" or passed as ""
-     * @param {Gui} altGUI pass in an alternate GUI to operate on instead
-     * @param {any} script the name of the guiCtrl obj that gets auto fed into this function
-     */
-    toggle(ini, objName := "", altGUI := unset, script?, *)
-    {
-        detect()
-        ToolTip("")
-        ;// each switch here goes off the TITLE variable we created
-        try {
-            replaceVal := UserSettings.__convertToStr(script.value)
-            script.ToolTip := setJSON.%script.name%.tooltip.%replaceVal%
-        }
-
-        ;// toggling the checkboxes & setting values based off checkbox state
+        value := Integer(value)
+        if (value < lo || value > hi)
+            return
         iniVar := StrReplace(ini, A_Space, "_")
-        UserSettings.%iniVar% := (script.Value = 1) ? true : false
-        switch ini {
-            case "run at startup":
-                switch script.Value {
-                    case 1:
-                        startupScript := ptf.rootDir "\PC Startup\Initialise.ahk"
-                        FileCreateShortcut(startupScript, ptf["scriptStartup"])
-                    case 0:
-                        if FileExist(ptf["scriptStartup"])
-                            FileDelete(ptf["scriptStartup"])
-                }
-                return
-            case "Use Thio MButton":
-                (script.Value = 0) ? (altGUI["Use_MButton"].Opt("+Disabled"), UserSettings.Use_MButton := "disabled")
-                                   : (altGUI["Use_MButton"].Opt("-Disabled"), UserSettings.Use_MButton := "false")
-            case "Use MButton":
-                (script.Value = 1) ? altGUI["thioHotkey"].Opt("+Disabled") : altGUI["thioHotkey"].Opt("-Disabled")
-        }
-        ;// changing requested value
-        if InStr(script.text, "autosave") && WinExist("autosave.ahk - AutoHotkey")
-            WM.Send_WM_COPYDATA(iniVar "," script.Value "," objName, "autosave.ahk")
-    }
-
-    ;// checklist create hotkeys
-    settingsGUI.AddCheckbox("vchecklistHotkeys Checked" UserSettings.checklist_hotkeys " Y+5", setJSON.checklistHotkeys.title).OnEvent("Click", msgboxToggle.Bind("checklist hotkeys"))
-    settingsGUI["checklistHotkeys"].ToolTip := (UserSettings.checklist_hotkeys = true) ? setJSON.checklistHotkeys.tooltip.true : setJSON.checklistHotkeys.tooltip.false
-
-    ;// checklist tooltip
-    settingsGUI.AddCheckbox("vchecklistTooltip Checked" UserSettings.checklist_tooltip " Y+5", setJSON.checklistTooltip.title).OnEvent("Click", msgboxToggle.Bind("checklist tooltip"))
-    settingsGUI["checklistTooltip"].ToolTip := (UserSettings.checklist_tooltip = true) ? setJSON.checklistTooltip.tooltip.true : setJSON.checklistTooltip.tooltip.false
-
-    ;// Show PremiereRemote Icon
-    settingsGUI.AddCheckbox("vshowRemoteicon Checked" UserSettings.Remote_show_Icon " Y+5", setJSON.showRemoteicon.title).OnEvent("Click", toggle.Bind("Remote_show_Icon", "", ""))
-    settingsGUI["showRemoteicon"].ToolTip := (UserSettings.Remote_show_Icon = true) ? setJSON.showRemoteicon.tooltip.true : setJSON.showRemoteicon.tooltip.false
-
-    ;// PremiereRemote status ignore uxp
-    settingsGUI.AddCheckbox("vRemoteignoreUXP Checked" UserSettings.Remote_ignore_uxp " Y+5 xs+15", setJSON.RemoteignoreUXP.title).OnEvent("Click", toggle.Bind("Remote_ignore_uxp", "", ""))
-    settingsGUI["RemoteignoreUXP"].ToolTip := (UserSettings.Remote_ignore_uxp = true) ? setJSON.RemoteignoreUXP.tooltip.true : setJSON.RemoteignoreUXP.tooltip.false
-
-    ;// set UIA on load
-    settingsGUI.AddCheckbox("vUIAonReload Checked" UserSettings.Set_UIA_on_reload " xs Y+5", setJSON.UIAonReload.title).OnEvent("Click", toggle.Bind("Set_UIA_on_reload", "", ""))
-    settingsGUI["UIAonReload"].ToolTip := (UserSettings.Set_UIA_on_reload = true) ? setJSON.UIAonReload.tooltip.true : setJSON.UIAonReload.tooltip.false
-
-    /**
-     * This function handles logic for checkboxes that need to pop up a msgbox to alert the user that they need to reload `checklist.ahk`
-     * @param {any} ini is the name of the ini `Key` you wish to be toggles
-     * @param {any} script the name of the guiCtrl obj that gets auto fed into this function
-     */
-    msgboxToggle(ini, script, other)
-    {
-        detect()
-        ToolTip("")
-        msgboxText := "Please stop any active checklist timers and restart ``checklist.ahk`` for this change to take effect"
-        iniVar := StrReplace(ini, A_Space, "_")
-        ;// setting values based on the state of the checkbox
-        UserSettings.%iniVar% := (script.Value = 1) ? true : false
-        script.ToolTip := (script.Value = 1) ? setJSON.%script.name%.tooltip.true : setJSON.%script.name%.tooltip.false
-        if WinExist("checklist.ahk - AutoHotkey")
-            MsgBox(msgboxtext,, "48 4096")
-    }
-
-    ;----------------------------------------------------------------------------------------------------------------------------------
-    ;//! EDIT BOXES
-    premInitYear := UserSettings.prem_year
-    AEInitYear   := UserSettings.ae_year
-
-    ;// this loop auto generates the edit boxes using "..\settingsGUI\editValues.ahk"
-    set_Edit_Val.init()
-    loop set_Edit_Val().objs.Length {
-        initValVar := StrReplace(set_Edit_Val.iniInput[A_Index], A_Space, "_")
-        initVal := UserSettings.%initValVar%
-        settingsGUI.Add("Edit", set_Edit_Val.EditPos[A_Index] " r1 W50 -E0200 Number v" set_Edit_Val.control[A_Index])
-        settingsGUI.Add("UpDown", set_Edit_Val.UpDownOpt[A_Index], initVal)
-        settingsGUI.Add("Text", set_Edit_Val.textPos[A_Index] " v" set_Edit_Val.textControl[A_Index], set_Edit_Val.scriptText[A_Index])
-        settingsGUI[set_Edit_Val.textControl[A_Index]].SetFont(set_Edit_Val.colour[A_Index])
-        settingsGUI.Add("Text", set_Edit_Val.otherTextPos[A_Index], set_Edit_Val.otherText[A_Index])
-        settingsGUI[set_Edit_Val.control[A_Index]].OnEvent("Change", editCtrl.Bind(set_Edit_Val.Bind[A_Index], set_Edit_Val.iniInput[A_Index], set_Edit_Val.objName[A_Index]))
-    }
-
-    editCtrl(script, ini, objName, ctrl, *)
-    {
-        iniVar := StrReplace(ini, A_Space, "_")
-        UserSettings.%iniVar% := ctrl.text
+        UserSettings.%iniVar% := value
         exists := winExt.ExistRegex(script " - AutoHotkey",,,, true)
         ignoreScripts := Mip("Multi-Instance Close.ahk", true, "gameCheck.ahk", true)
         if exists && script != "" && !ignoreScripts.Has(script) {
-            WM.Send_WM_COPYDATA(iniVar "," ctrl.text "," objName, script)
+            WM.Send_WM_COPYDATA(iniVar "," value "," objName, script)
         }
     }
 
-    ;----------------------------------------------------------------------------------------------------------------------------------
-    ;//! STATUS BAR
 
-    workDir := FileRead(A_AppData "\tomshi\installDir")
-    SB := settingsGUI.Add("StatusBar", "-Theme Background0xc0c0c0")
-    SB.SetText("  Current working dir: " workDir,, 1)
-    checkdir := SB.GetPos(,, &width)
-    parts := SB.SetParts(width + 20 + (StrLen(workDir)*5))
-    SetTimer(statecheck, -100)
-    statecheck(*)
-    {
-        state := (A_IsSuspended = 0) ? "Active" : "Suspended"
-        SB.SetText(A_Tab "Scripts " state, 2, 1)
-        SetTimer(, -1000)
+    ;==================================================================================================================================
+    ;//! SETTING SPECIFIC LOGIC
+    ;==================================================================================================================================
+
+    darkToggled(ctl, value, *) {
+        UserSettings.dark_mode := (value = 1) ? true : false
+        setDesc("row_dark_mode", jTip("dark", (value = 1) ? "true" : "false"))
+        ; g.Toast(jTip("dark", (value = 1) ? "true" : "false"), 3500)
+        dark.menu(value = 1) ;// popup menus of the other (native) GUIs
+        g.SetTheme((value = 1) ? "dark" : "light")
     }
-    SB.SetFont("S9")
-    SB.OnEvent("Click", dir)
-    dir(*)
+
+    startupToggled(value, *) {
+        if value = 1 {
+            startupScript := ptf.rootDir "\PC Startup\Initialise.ahk"
+            FileCreateShortcut(startupScript, ptf["scriptStartup"])
+            return
+        }
+        if FileExist(ptf["scriptStartup"])
+            FileDelete(ptf["scriptStartup"])
+    }
+
+    updateChanged(ctl, value, *) {
+        switch value {
+            case "true":  UserSettings.update_check := true
+            case "false": UserSettings.update_check := false
+            case "stop":  UserSettings.update_check := "stop"
+        }
+        setDesc("row_update_check", jTip("updateCheck", value))
+        ;// pre-releases can't be checked for if updates aren't checked for at all
+        stopped := (value = "stop")
+        setSwitch(betaSw, !stopped && isOn(UserSettings.beta_update_check))
+        setEnabled(betaSw, !stopped)
+    }
+
+    betaChanged(ctl, value, *) {
+        UserSettings.beta_update_check := (value = 1) ? true : false
+    }
+
+    /** the checklist settings only apply once `checklist.ahk` has been restarted */
+    checklistNote(*) {
+        if WinExist("checklist.ahk - AutoHotkey")
+            g.Alert("Please stop any active checklist timers and restart checklist.ahk for this change to take effect", "checklist.ahk")
+    }
+
+
+    /** appends the game from the `Scripts` page fields to `Game List.ahk` */
+    addGame(*) {
+        gameList := ptf["Game List"]
+        if !FileExist(gameList) {
+            g.Alert("Game List.ahk not found in the proper directory", "gameCheck")
+            return
+        }
+        titleVal := Trim(gameTitleBox.Value)
+        procVal  := Trim(gameProcBox.Value)
+        if (titleVal = "" || procVal = "") {
+            g.Alert("Both the game title and process name need to be filled in", "gameCheck")
+            return
+        }
+        ;//! what to search for
+        listFormat := Format('{} {}', titleVal, procVal)
+        if InStr(FileRead(gameList), listFormat, 1,, 1) {
+            g.Alert("The desired window is already in the list!", "Game already added!")
+            return
+        }
+        ;// append input
+        detect()
+        FileAppend(",`n" listFormat, gameList)
+        ;// reloading the script
+        if WinExist("gameCheck.ahk - AutoHotkey")
+            PostMessage 0x0111, 65303,,, "gameCheck.ahk - AutoHotkey"
+        ;// checking if it worked
+        if !InStr(FileRead(gameList), listFormat, 1,, 1) {
+            g.Alert("Game added unsuccessfully :(", "gameCheck")
+            return
+        }
+        g.Alert("Game added successfully!", "gameCheck")
+    }
+
+
+    ;==================================================================================================================================
+    ;//! ADOBE PAGES
+    ;==================================================================================================================================
+
+    /** the folder that holds the `.json` files listing every supported adobe year/version */
+    adobeJsonDir(short) {
+        jsonFolder := ptf.SupportFiles "\Release Assets\Adobe SymVers\Vers\" short
+        if !DirExist(jsonFolder "\") {
+            ;// throw
+            errorLog(ValueError("Adobe json directory cannot be found", -1, jsonFolder),,, 1)
+        }
+        return jsonFolder
+    }
+
+    /** returns an array of the supported years (newest first) */
+    adobeYears(short) {
+        jsonFolder := adobeJsonDir(short)
+        supportedYears := []
+        loop files jsonFolder "\*", "F" {
+            supportedYears.Push(SubStr(A_Year, 1, 2) SubStr(A_LoopFileName, 2, 2))
+        }
+        supportedYears := supportedYears.Sort("C")
+        return supportedYears.Reverse()
+    }
+
+    /** returns an array of the supported versions for that year (newest first) */
+    adobeVers(short, year) {
+        jsonFolder := adobeJsonDir(short)
+        supportedVersMap := JSON.parse(FileRead(jsonFolder "\v" SubStr(year, 3, 2) ".json"))
+        supportedVers := []
+        for v in supportedVersMap
+            supportedVers.Push(v)
+        supportedVers := supportedVers.Sort("C")
+        return supportedVers.Reverse()
+    }
+
+    /** we don't want the version ini value to change unless it's actually a new version number (not blank) */
+    editAdobeVer(ini, val) {
+        iniVar := StrReplace(ini, A_Space, "_")
+        if InStr(val, "v") && InStr(val, ".")
+            UserSettings.%iniVar% := val
+    }
+
+    /**
+     * This function generates the Premiere Pro or After Effects settings page
+     * @param {String} program either `"Premiere"` or `"AE"`
+     */
+    adobePage(program) {
+        isPrem := (program = "Premiere")
+        short := isPrem ? "prem" : "ae"
+        adobeFullName := isPrem ? editors.__determinePremName() : "Adobe After Effects"
+        shortcutName  := isPrem ? "Adobe Premiere Pro" : "Adobe After Effects"
+        yearIniName   := short "_year"
+        verIniName    := short "Ver"
+        cacheIniName  := short "Cache"
+        betaIniName   := short "IsBeta"
+        iniInitYear   := UserSettings.%yearIniName%
+        initVer       := UserSettings.%verIniName%
+        syncing := false ;// true while the script itself is changing the version list
+
+        years := adobeYears(short)
+        yearIdx := 0
+        try yearIdx := years.IndexOf(iniInitYear)
+        if !yearIdx
+            yearIdx := 1
+        vers := []
+        try vers := adobeVers(short, iniInitYear)
+        verIdx := 0
+        try verIdx := vers.IndexOf(initVer)
+        if !verIdx
+            verIdx := 1
+
+        g.AddPage(short, isPrem ? "Premiere Pro" : "After Effects", isPrem ? "E714" : "E8B9")
+
+        heading("Version")
+        g.AddRow("vrow_" short "_year Icon=E787", "Year", "Changing the year refreshes the version list and regenerates your shortcuts")
+        year := g.AddDDL("v" short "_year w120 Choose" yearIdx, years)
+        g.Use()
+        year.OnChange(yearChanged)
+
+        g.AddRow("vrow_" short "_ver Icon=E8EF", "Version", "The version of " adobeFullName " the scripts should assume")
+        ver := g.AddDDL("v" verIniName " w120 Choose" verIdx, vers)
+        g.Use()
+        ver.OnChange(verChanged)
+
+        g.AddRow("vrow_" betaIniName " Icon=E7BA", "Is Beta Version?", "Changing this regenerates the " shortcutName " shortcut")
+        g.AddSwitch("v" betaIniName (UserSettings.__convertToBool(betaIniName, "Adjust") = true ? " Checked" : ""))
+            .OnChange(betaVersionChanged)
+        g.Use()
+
+        heading("Files")
+        g.AddRow("vrow_" cacheIniName " Icon=E838", "Cache Dir", "Select the folder " adobeFullName " uses for its cache")
+        cache := g.AddEdit("v" cacheIniName " ReadOnly w300", UserSettings.%cacheIniName%)
+        g.AddButton("x+8", "Select").OnEvent("Click", cacheSelect)
+        g.Use()
+
+        if isPrem {
+            heading("Theme")
+            themes := Map("Darkest", 1, "Dark", 2, "Light", 3)
+            themeIdx := themes.Has(UserSettings.premDefaultTheme) ? themes[UserSettings.premDefaultTheme] : 1
+            g.AddRow("vrow_premDefaultTheme Icon=E706", "Theme", "The fallback theme used when it can't be determined")
+            g.AddDDL("vpremDefaultTheme w120 Choose" themeIdx, ["Darkest", "Dark", "Light"])
+                .OnChange((ctl, value, *) => UserSettings.premDefaultTheme := value)
+            g.Use()
+
+            heading("PremiereRemote & UIA")
+            addToggle("Remote_show_Icon",   "showRemoteicon", "E930")
+            addToggle("Remote_ignore_uxp",  "RemoteignoreUXP", "E930")
+            addToggle("Set_UIA_on_reload",  "UIAonReload",    "E713")
+
+            heading("prem functions")
+            addNumber(numberVals["delayPlaybackMS"],       "E916")
+            addNumber(numberVals["toggleEnabledIgnore"], "E762")
+            addNumber(numberVals["toggleEnabledOffset"], "E762")
+        }
+
+        ;// the year dropdown changed
+        yearChanged(ctl, value, *) {
+            newVers := []
+            try newVers := adobeVers(short, value)
+            syncing := true
+            ver.SetOptions(newVers)
+            if newVers.Has(1)
+                ver.Value := newVers[1]
+            syncing := false
+            if !newVers.Has(1)
+                return
+            UserSettings.%yearIniName% := value
+            title := "createShortcuts.ahk ahk_class AutoHotkey ahk_exe AutoHotkey64.exe"
+            ignore := browser.vscode.winTitle
+            if winExt.ExistRegex(title,, ignore,, true)
+                winExt.WaitCloseRegex(title,,, ignore,, true)
+            editAdobeVer(verIniName, newVers[1]) ;// call the func to reassign the settings values
+            Run(ptf.Shortcuts "\createShortcuts.ahk false")
+            WM.Send_WM_COPYDATA("regenKSA", "Core Functionality.ahk")
+        }
+
+        ;// the version dropdown changed (by the user)
+        verChanged(ctl, value, *) {
+            if syncing
+                return
+            UserSettings.%verIniName% := value
+        }
+
+        betaVersionChanged(ctl, value, *) {
+            UserSettings.%betaIniName% := UserSettings.__convertToStr(value)
+            generateAdobeShortcut(shortcutName, year.Value)
+        }
+
+        cacheSelect(*) {
+            cur := UserSettings.%cacheIniName%
+            slct := ""
+            try slct := g.SelectFolder("Select " adobeFullName " Cache Folder", DirExist(cur) ? cur : "")
+            if (slct = "")
+                return
+            UserSettings.%cacheIniName% := slct
+            cache.Value := slct
+        }
+    }
+
+
+    ;==================================================================================================================================
+    ;//! THIO MBUTTON PAGE
+    ;==================================================================================================================================
+
+    /** This function generates the Thio MButton Script Settings (on the current page, which is `Scripts`) */
+    thioSection() {
+        heading("Thio MButton")
+
+        addToggle("Use_Thio_MButton", "Use_Thio_MButton", "E765",, thioMaster)
+        useMB   := addToggle("Use_MButton",      "Use_MButton",      "E765",, thioMButton)
+        if !isOn(UserSettings.Use_Thio_MButton)
+            setEnabled(useMB, false)
+
+        g.AddRow("vrow_thioHotkey Icon=E765", "Activation hotkey", "The key that is used instead of MButton while `Use MButton` is off")
+        hotkeyBox := g.AddEdit("vthioHotkey w150", UserSettings.alternate_MButton_Key)
+        g.Use()
+        hotkeyBox.OnEvent("KeyUp", (ctl, *) => UserSettings.alternate_MButton_Key := ctl.Value)
+        hotkeyBox.OnEvent("Blur",  (ctl, *) => UserSettings.alternate_MButton_Key := ctl.Value)
+        if isOn(UserSettings.Use_MButton)
+            setEnabled(hotkeyBox, false)
+
+        ;// `Use Thio MButton` was toggled
+        thioMaster(value, *) {
+            if value = 1 {
+                UserSettings.Use_MButton := "false"
+                setSwitch(useMB, false)
+                setEnabled(useMB, true)
+                setEnabled(hotkeyBox, true)
+                return
+            }
+            UserSettings.Use_MButton := "disabled"
+            setEnabled(useMB, false)
+        }
+
+        ;// `Use MButton` was toggled
+        thioMButton(value, *) {
+            setEnabled(hotkeyBox, value != 1)
+        }
+    }
+
+
+    /** appends Reload / Hard Reset / Close to the bottom of the page rail */
+    addSidebarButtons(*)
+    {
+        buttons := [["side_reload", "E72C", "Reload", "reload"],
+                    ["side_hard",   "E777", "Hard Reset", "hard"],
+                    ["side_close",  "E711", "Close", ""]]
+        html := '<div class="nav-gap"></div>'
+        for b in buttons
+            html .= '<div class="nav-item" id="' b[1] '" data-tip="Settings are saved as you change them"><span class="ico">&#x' b[2] ';</span>' b[3] '</div>'
+        g.Append("sidebar", html)
+        for b in buttons
+            g.On("click", b[1], closeAnd.Bind(b[4]))
+    }
+
+    ;==================================================================================================================================
+    ;//! MENU BAR / STATUS BAR / CLOSING
+    ;==================================================================================================================================
+
+    openDir(*)
     {
         dirName := obj.SplitPath(workDir)
         if WinExist("ahk_exe explorer.exe " dirName.NameNoExt)
@@ -398,367 +639,25 @@ settingsGUI()
             Run(workDir)
     }
 
-    ;----------------------------------------------------------------------------------------------------------------------------------
-    ;//! GROUP EXIT BUTTONS
-    exitText := settingsGUI.Add("Text", "Section W150 H20 Xs Y+15", "💾 Save && Exit")
-    exitText.SetFont("S13 Bold")
-    settingsGUI.AddButton("w100 h30 Y+5", "Hard Reset").OnEvent("Click", close.bind("hard"))
-    settingsGUI.AddButton("w100 h30 X+15", "Reload").OnEvent("Click", close.bind("reload"))
-    settingsGUI.AddButton("w100 h30 Y+5", "Close").OnEvent("Click", close)
+    statecheck() {
+        state := (A_IsSuspended = 0) ? "Active" : "Suspended"
+        g.Status("state", "Scripts " state)
+    }
 
-    settingsGUI.OnEvent("Escape", close)
-    settingsGUI.OnEvent("Close", close)
-    close(butt?, *)
-    {
+    /** runs however the window gets closed (the close button, Escape, Alt+F4, the buttons on the last page...) */
+    onClose(*) {
         SetTimer(statecheck, 0)
-        SetTimer(iniWait, 0)
-        ;a check incase this settings gui was launched from firstCheck()
-        if WinExist("Scripts Release " version)
-            WinSetAlwaysOnTop(1, "Scripts Release " version)
-        ToolTip("")
-        if IsSet(butt) {
-            switch butt {
-                case "hard":
-                    settingsGUI.Destroy()
-                    reset.reset()
-                    return ;// this is necessary
-                case "reload":
-                    settingsGUI.Destroy()
-                    reset.ext_reload()
-                    return ;// this is necessary
-            }
-        }
-        ;before finally closing
-        settingsGUI.Destroy()
     }
 
-    ;the below code allows for the tooltips on hover
-    ;code can be found on the ahk website : https://lexikos.github.io/v2/docs/objects/Gui.htm#ExToolTip
-    OnMessage(0x0200, ObjBindMethod(WM(), "On_WM_MOUSEMOVE"))
-
-    goDark(darkm := true, DarkorLight := "Dark")
-    {
-        dark.menu(darkm)
-        dark.titleBar(settingsGUI.Hwnd, darkm)
-        dark.allButtons(settingsGUI, DarkorLight, {LightColour: settingsGUI.LightColour, DarkColour: settingsGUI.DarkColour})
-    }
-
-    settingsGUI.Show("Center AutoSize")
-    settingsGUI.MenuBar := bar
-    ;// we have to increase the size of the gui to compensate for the menubar
-    settingsGUI.GetPos(,,, &height)
-    settingsGUI.Move(,,, height +20)
-
-    ;----------------------------------------------------------------------------------------------------------------------------------
-    ;//! MENU BAR FUNCS
-
-    menu_AddGame(*)
-    {
-        gameCheckSettingGUI.Show("AutoSize")
-        gameCheckSettingGUI.OnEvent("Close", Gui_Close)
-        Gui_Close(*) {
-            if WinExist("Settings " version)
-                {
-                    ExStyle := wingetExStyle("Settings " version)
-			        if(ExStyle & !0x8) ; 0x8 is WS_EX_TOPMOST.
-                        WinSetAlwaysOnTop(1, "Settings " version)
-                    if !WinActive("Settings " version)
-                        WinActivate("Settings " version)
-                }
-            gameCheckSettingGUI.Hide()
-        }
-        WinSetAlwaysOnTop(0, "Settings " version)
-        settingsGUI.Opt("+Disabled")
-        WinWaitClose(gameTitle)
-        if WinExist("Settings " version)
-            settingsGUI.Opt("-Disabled")
-    }
-
-    menu_Openini(*)
-    {
-        settingsGUI.GetPos(&x, &y, &width, &height)
-        settingsGUI.Opt("-AlwaysOnTop")
-        if WinExist("settings.ini") ;if ini already open, get pos, close, and then reopen to refresh
-            refreshWin("settings.ini", UserSettings.SettingsFile)
-        else
-            Run("Notepad.exe " UserSettings.SettingsFile)
-        if !WinWait("settings.ini",, 3)
-            return
-        WinMove(x+width-8, y, 322, height-2, "settings.ini")
-        SetTimer(iniWait, 100)
-    }
-    iniWait()
-    {
-        if !WinExist("Settings " version)
-            {
-                SetTimer(, 0)
-                return
-            }
-        if !WinExist("settings.ini") && WinExist("Settings " version)
-            {
-                settingsGUI.Opt("+AlwaysOnTop")
-                SetTimer(, 0)
-            }
-    }
-
-    /** This function is called to generate the Thio MButton Script Settings */
-    menu_Thio(*) {
-        thioGUITitle := "Thio MButton Script Settings"
-        if WinExist(thioGUITitle) {
-            WinActivate(thioGUITitle)
-            return
-        }
-        thioGUI := tomshiBasic(,, "AlwaysOnTop +MinSize275x Owner", thioGUITitle)
-        ;// Use_Thio_MButton
-        thioGUI.AddCheckbox("vUse_Thio_MButton Checked" UserSettings.Use_Thio_MButton " Y+5", setJSON.Use_Thio_MButton.title).OnEvent("Click", toggle.Bind("Use Thio MButton", "", thioGUI))
-        thioGUI["Use_Thio_MButton"].ToolTip := (UserSettings.Use_Thio_MButton = true) ? setJSON.Use_Thio_MButton.tooltip.true : setJSON.Use_Thio_MButton.tooltip.false
-
-        ;// Use_MButton
-        thioGUI.AddCheckbox("vUse_MButton Checked" UserSettings.Use_MButton " Y+5", setJSON.Use_MButton.title).OnEvent("Click", toggle.Bind("Use MButton", "", thioGUI))
-        thioGUI["Use_MButton"].ToolTip := (UserSettings.Use_MButton = true) ? setJSON.Use_MButton.tooltip.true : setJSON.Use_MButton.tooltip.false
-        thioGUI['Use_MButton'].Opt(((UserSettings.Use_Thio_MButton = false) ? "Disabled" : ""))
-
-        thioGUI.AddText(, "Change activation hotkey: ")
-        thioGUI.AddEdit("vthioHotkey x+10 y+-20 w150", UserSettings.alternate_MButton_Key).OnEvent('Change', (guiObj, *) => (UserSettings.alternate_MButton_Key := guiObj.value))
-        if thioGUI["Use_MButton"].value = true
-            thioGUI["thioHotkey"].Opt("Disabled")
-
-        thioGUI.AddButton("xp+98 y+10", "Close").OnEvent('Click', (*) => (WinClose(thioGUITitle)))
-
-
-        thioGUI.Show()
-        settingsGUI.Opt("Disabled")
-        ;// settingsgui
-        WinGetPos(&x, &y,,, "Settings " version)
-        thioGUI.GetPos(,, &width)
-        thioGUI.Move(x-width+5, y)
-        WinWaitClose(thioGUITitle)
-        settingsGUI.Opt("-Disabled")
-    }
-
-    /** This function is called to generate either the Premiere Pro or After Effects settings gui */
-    menu_Adobe(program, *) {
-        ;// setting values depending on which program settings the user wishes to change
-        switch program {
-            case "Premiere":
-                short := "prem"
-                static premIsBeta := unset
-                shortcutName := "Adobe Premiere Pro.exe"
-                shortcutNameBeta := editors.__determinePremName() " (Beta).exe"
-                adobeFullName := editors.__determinePremName()
-                shortcutName := "Adobe Premiere Pro"
-                title := program " Settings"
-                yearIniName := "prem_year"
-                iniInitYear := UserSettings.prem_year
-                verIniName := "premVer"
-                initVer := UserSettings.premVer
-                genProg := program
-                otherTitle := "After Effects Settings"
-                static imageLoc := ptf.premSETver
-                path := A_ProgramFiles "\Adobe\" adobeFullName A_Space iniInitYear "\" shortcutName
-            case "AE":
-                short := "ae"
-                static aeIsBeta := unset
-                shortcutName := "AfterFX.exe"
-                shortcutNameBeta := "AfterFX (Beta).exe"
-                adobeFullName := "Adobe After Effects"
-                shortcutName := "Adobe After Effects"
-                title := "After Effects Settings"
-                yearIniName := "ae_year"
-                iniInitYear := UserSettings.ae_year
-                verIniName := "aeVer"
-                initVer := UserSettings.aeVer
-                genProg := "AE"
-                otherTitle := "Premiere Settings"
-                static imageLoc := ptf.aeSETver
-                path := A_ProgramFiles "\Adobe\" adobeFullName A_Space iniInitYear "\Support Files\" shortcutName
-        }
-        if WinExist(title) {
-            WinActivate(title)
-            return
-        }
-        adobeGui := tomshiBasic(,, "+MinSize275x AlwaysOnTop Owner", title)
-        ctrlX := 120
-
-        ;// start defining the gui
-        adobeGui.AddText("Section", "Year: ")
-        __generateDropYear(genProg, &year, ctrlX)
-        adobeGui.AddText("xs y+10", "Version: ")
-        __generateDropVer(genProg, &ver, ctrlX)
-        adobeGui.AddCheckbox("x+10 y+-20 vIsBeta Checked" (%short%IsBeta ?? UserSettings.__convertToBool(short "IsBeta", "Adjust")), "Is Beta Version?").OnEvent("Click", (guiCtrl, *) => (%short%IsBeta := guiCtrl.value, UserSettings.%short%IsBeta := UserSettings.__convertToStr(guiCtrl.value), __generateShortcut()))
-        if program != "Photoshop" {
-            adobeGui.AddText("xs y+12 Section", "Cache Dir: ")
-            cacheInit := short "cache"
-            cache := adobeGui.Add("Edit", "x" ctrlX " ys-3 r1 W150 ReadOnly", UserSettings.%cacheInit%)
-            cacheSelect := adobeGui.Add("Button", "vcacheBut x+5 w60 h27", "select")
-            cacheSelect.OnEvent("Click", __cacheslct.Bind(adobeFullName))
-            adobeGui["cacheBut"].GetPos(&cacheButX)
-        }
-        if program = "Premiere" {
-            ;// themes
-            defaults := Map("Light", "3", "Dark", "2", "Darkest", "1")
-            adobeGui.AddText("xs", "Theme: ")
-            adobeGui.AddDropDownList("x" ctrlX " y+-20 w100 Choose" defaults.Get(UserSettings.premDefaultTheme) " vthemeDefaultPrem", ["Darkest", "Dark", "Light"])
-            ; adobeGui.AddDropDownList("x" ctrlX " y+-20 w100 Choose1 vthemeDefaultPrem", ["Darkest"])
-            adobeGui['themeDefaultPrem'].OnEvent("change", (ctrl, *) => UserSettings.premDefaultTheme := ctrl.Text)
-        }
-
-        ;// warning & save button
-        adobeGui["IsBeta"].GetPos(&isBetaX)
-        closeX := IsSet(cacheButX) ? cacheButX : isBetaX
-        saveBut := adobeGui.Add("Button", "x" closeX, "close")
-        adobeGui.AddText("x" closeX-175 " y+-30 Right BackgroundTrans", "*some settings will require`na full reload to take effect").SetFont("s9 italic")
-        saveBut.OnEvent("Click", __saveVer)
-
-        ;// show
-        adobeGui.Show()
-        settingsGUI.Opt("Disabled")
-        ;// settingsgui
-        WinGetPos(&x, &y,,, "Settings " version)
-        if WinExist(otherTitle) {
-            WinGetPos(,,, &yearHeight, otherTitle)
-        }
-        adobeGui.GetPos(,, &width)
-        adobeGui.Move(x-width+5, y)
-        WinWaitClose(title)
-        settingsGUI.Opt("-Disabled")
-
-        /**
-         * This function handles the logic for saving the adobe version number
-         */
-        __editAdobeVer(ini, ctrl, *) {
-            iniVar := StrReplace(ini, A_Space, "_")
-            ;// we don't want the version ini value to change unless it's actually a new version number
-            ;// (not blank) so we do a quick check beforehand
-            if InStr(ctrl.Text, "v") && InStr(ctrl.Text, ".")
-                UserSettings.%iniVar% := ctrl.Text
-        }
-
-        /**
-         * This function handles the logic for what happens when the adobeGui save button is checked
-         * It is currently reserved for future use and has no current function besides destroying the gui
-         */
-        __saveVer(*) => adobeGui.Destroy()
-
-        /**
-         * This function handles the logic behind what happens when the user selects a new year value
-         */
-        __yearEventDropDown(*) {
-            ver.Delete()
-            jsonFolder := ptf.SupportFiles "\Release Assets\Adobe SymVers\Vers\" short
-            if !DirExist(jsonFolder "\") {
-                ;// throw
-                errorLog(ValueError("Adobe json directory cannot be found", -1, jsonFolder),,, 1)
-            }
-            supportedVersMap := json.parse(FileRead(jsonFolder "\v" SubStr(year.Text, 3, 2) ".json"))
-            supportedVers := []
-            for v in supportedVersMap
-                supportedVers.Push(v)
-            supportedVers := supportedVers.Sort("C")
-            supportedVers := supportedVers.Reverse()
-            ver.add(supportedVers)
-            if !supportedVers.Has(1)
-                return
-            ver.Choose(1)
-            UserSettings.%yearIniName% := year.text
-            title := "createShortcuts.ahk ahk_class AutoHotkey ahk_exe AutoHotkey64.exe"
-            ignore := browser.vscode.winTitle
-            if winExt.ExistRegex(title,, ignore,, true)
-                winExt.WaitCloseRegex(title,,, ignore,, true)
-            __editAdobeVer(verIniName, ver) ;// call the func to reassign the settings values
-            Run(ptf.Shortcuts "\createShortcuts.ahk false")
-            WM.Send_WM_COPYDATA("regenKSA", "Core Functionality.ahk")
-        }
-
-        __generateShortcut() => generateAdobeShortcut(shortcutName, year.text)
-
-        /**
-         * This function generates the year dropdown selector
-         */
-        __generateDropYear(program, &year, ctrlX) {
-            if (program != "AE" && program != "Premiere" && program != "Photoshop") {
-                ;// throw
-                errorLog(ValueError("Incorrect value in Parameter #1", -1, program),,, 1)
-            }
-            jsonFolder := ptf.SupportFiles "\Release Assets\Adobe SymVers\Vers\" short
-            if !DirExist(jsonFolder "\") {
-                ;// throw
-                errorLog(ValueError("Adobe json directory cannot be found", -1, jsonFolder),,, 1)
-            }
-            supportedYears := []
-            loop files jsonFolder "\*", "F" {
-                loopYear := SubStr(A_Year, 1, 2) SubStr(A_LoopFileName, 2, 2)
-                supportedYears.Push(loopYear)
-            }
-            for value in supportedYears {
-                if value = iniInitYear
-                    {
-                        defaultIndex := A_Index
-                        break
-                    }
-            }
-            supportedYears := supportedYears.Sort("C")
-            supportedYears := supportedYears.Reverse()
-            try defaultIndex := supportedYears.IndexOf(iniInitYear)
-            if !IsSet(defaultIndex)
-                defaultIndex := 1
-            year := adobeGui.AddDropDownList("x" ctrlX " y+-20 w100 Choose" defaultIndex, supportedYears)
-            year.OnEvent("Change", __yearEventDropDown)
-        }
-
-        /**
-         * This function generates the version dropdown selector
-         */
-        __generateDropVer(program, &ver, ctrlX) {
-            if (program != "AE" && program != "Premiere" && program != "Photoshop") {
-                ;// throw
-                errorLog(ValueError("Incorrect value in Parameter #1", -1, program),,, 1)
-            }
-            jsonFolder := ptf.SupportFiles "\Release Assets\Adobe SymVers\Vers\" short
-            if !DirExist(jsonFolder "\") {
-                ;// throw
-                errorLog(ValueError("Adobe json directory cannot be found", -1, jsonFolder),,, 1)
-            }
-            supportedVersMap := JSON.parse(FileRead(jsonFolder "\v" SubStr(iniInitYear, 3, 2) ".json"))
-            supportedVers := []
-            for v in supportedVersMap
-                supportedVers.Push(v)
-            for value in supportedVers {
-                if value = initVer
-                    {
-                        defaultIndex := A_Index
-                        break
-                    }
-            }
-            supportedVers := supportedVers.Sort("C")
-            supportedVers := supportedVers.Reverse()
-            try defaultIndex := supportedVers.IndexOf(initVer)
-            if !IsSet(defaultIndex)
-                defaultIndex := 1
-            ver := adobeGui.Add("DropDownList", "x" ctrlX " y+-20 w100 Choose" defaultIndex, supportedVers)
-
-            ;// look idk using .bind wasn't calling the editCtrl function, I gave up, this is easier
-            doChange() {
-                editCtrl("", verIniName, "", ver)
-                imageLoc := ver.Text
-            }
-            ver.OnEvent("Change", (*) => doChange())
-        }
-
-        __cacheslct(progName, *) {
-            WinSetAlwaysOnTop(0, "Settings " version)
-            settingsGUI.Opt("+Disabled")
-            slct := FileSelect("D",, "Select " progName " Cache Folder")
-            if slct = ""
-                {
-                    if WinExist("Settings " version)
-                        settingsGUI.Opt("-Disabled")
-                    return
-                }
-            UserSettings.%cacheInit% := slct
-            cache.Text := slct
-            if WinExist("Settings " version)
-                settingsGUI.Opt("-Disabled")
+    /**
+     * Closes the settings window, then (optionally) reloads or resets the scripts
+     * @param {String} which `"hard"` to hard reset, `"reload"` to reload, or leave blank to only close
+     */
+    closeAnd(which := "", *) {
+        g.Close(true)
+        switch which {
+            case "hard":   reset.reset()
+            case "reload": reset.ext_reload()
         }
     }
 }

@@ -336,12 +336,21 @@ cleanUpInstall(A_WorkingDir "\release\" yes.Value)
 if FileExist(A_WorkingDir "\release\" yes.Value "\lib\Other\ThioJoe\ExplorerDialogPathSelector-Settings.ini")
     IniWrite("", A_WorkingDir "\release\" yes.Value "\lib\Other\ThioJoe\ExplorerDialogPathSelector-Settings.ini", "Settings", "favoritePaths")
 
+;// removing unnecessary files from AxAHK
+try DirDelete(A_WorkingDir "\release\" yes.Value "\lib\Other\AxAHK\docs", true)
+try DirDelete(A_WorkingDir "\release\" yes.Value "\lib\Other\AxAHK\example", true)
+try DirDelete(A_WorkingDir "\release\" yes.Value "\lib\Other\AxAHK\studio", true)
+try FileDelete(A_WorkingDir "\release\" yes.Value "\lib\Other\AxAHK\.gitattributes")
+try FileDelete(A_WorkingDir "\release\" yes.Value "\lib\Other\AxAHK\.gitignore")
+try FileDelete(A_WorkingDir "\release\" yes.Value "\lib\Other\AxAHK\TODO.md")
+
 ;// wipe `My Scripts.ahk`
 FileCopy(A_WorkingDir "\release\" yes.Value "\Support Files\Release Assets\Install Packages\My Scripts-template.ahk", A_WorkingDir "\release\" yes.Value "\My Scripts.ahk", true)
 
 ;// staging my local PremiereRemote/AERemote (CEP) + PremiereRemote-uxp so they ship inside the release
 ;// this happens before the `-patch` copy so the patch installer includes them as well
 ;// `node_modules` is skipped for CEP - `installPremRemote.ahk` runs `npm i` on the user's machine
+uxpPluginLoc  := A_AppData "\Adobe\UXP\Plugins\External\PremiereRemote-uxp"
 premRemoteStage := A_WorkingDir "\release\" yes.Value "\premiereRemote"
 ; copyFolder(A_AppData "\Adobe\CEP\extensions\PremiereRemote", premRemoteStage "\cep\PremiereRemote",     ["node_modules", ".git"])
 copyFolder(A_AppData "\Adobe\CEP\extensions\AERemote",       premRemoteStage "\cep\AERemote",           ["node_modules", ".git"])

@@ -3,7 +3,7 @@
  * @file Startup.ahk
  * @author tomshi
  * @date 2026/12/17
- * @version 1.9.24
+ * @version 1.9.25
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -358,8 +358,6 @@ class Startup {
         if (this.isReload != false || (WinExist(Editors.Premiere.winTitle) || WinExist(Editors.AE.winTitle)))
             return
         this.activeFunc := StrReplace(A_ThisFunc, "Startup.Prototype.", "Startup.") "()"
-        if WinExist("Scripts Release " this.MyRelease) ;checks to make sure firstCheck() isn't still running
-            WinWaitClose("Scripts Release " this.MyRelease)
         if this.UserSettings.adobe_temp = A_YDay ;checks to see if the function has already run today
             return
 

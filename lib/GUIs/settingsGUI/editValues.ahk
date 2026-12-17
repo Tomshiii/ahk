@@ -1,14 +1,6 @@
 class set_Edit_Val {
-    static init() => this().__defControls(this)
-    __defControls(cls) {
-        for v in this.objs {
-            for name, val in v.OwnProps() {
-                cls.%name%.Push(val)
-            }
-        }
-    }
 
-    adTemp := {
+    static adTemp := {
         control: "adobeTemp",                EditPos: "Section xs+235 ys",
         scriptText: "``adobeTemp()``",       textPos: "X+5 Y+-20",
         otherText: " limit (GB)",            otherTextPos: "X+1",
@@ -16,7 +8,7 @@ class set_Edit_Val {
         textControl: "adobeTempText",        Bind: "--",
         objName: "--",                       UpDownOpt: "Range1-999"
     }
-    adFS := {
+    static adFS := {
         control: "adobeFS",                              EditPos: "xs Y+10",
         scriptText: "``adobe fullscreen check.ahk``",    textPos: "X+5 Y+-28",
         otherText: " check rate (sec)",                  otherTextPos: "Y+-1",
@@ -24,7 +16,7 @@ class set_Edit_Val {
         textControl: "adobeFSText",                      Bind: "adobe fullscreen check.ahk",
         objName: "adobeCheck",                           UpDownOpt: "Range1-999"
     }
-    autoSave := {
+    static autoSave := {
         control: "autoSave",                  EditPos: "xs Y+3",
         scriptText: "``autosave.ahk``",       textPos: "X+5 Y+-20",
         otherText: " save rate (min)",        otherTextPos: "X+1",
@@ -32,7 +24,7 @@ class set_Edit_Val {
         textControl: "autoSaveText",          Bind: "autosave.ahk",
         objName: "autoSave",                  UpDownOpt: "Range1-60"
     }
-    gameCk := {
+    static gameCk := {
         control: "gameCheck",                  EditPos: "xs Y+10",
         scriptText: "``gameCheck.ahk``",       textPos: "X+5 Y+-20",
         otherText: " check rate (sec)",        otherTextPos: "X+1",
@@ -40,7 +32,7 @@ class set_Edit_Val {
         textControl: "gameCheckText",          Bind: "gameCheck.ahk",
         objName: "--",                         UpDownOpt: "Range1-999"
     }
-    MIC := {
+    static MIC := {
         control: "MIC",                                 EditPos: "xs Y+10",
         scriptText: "``Multi-Instance Close.ahk``",     textPos: "X+5 Y+-28",
         otherText: " check rate (sec)",                 otherTextPos: "Y+-1",
@@ -48,7 +40,7 @@ class set_Edit_Val {
         textControl: "MICText",                         Bind: "Multi-Instance Close.ahk",
         objName: "--",                                  UpDownOpt: "Range1-999"
     }
-    delayPlayback := {
+    static delayPlayback := {
         control: "delayPlaybackMS",                     EditPos: "xs Y+4",
         scriptText: "``prem.delayPlayback()``",         textPos: "X+5 Y+-26",
         otherText: " ``ms`` delay",                     otherTextPos: "Y+2",
@@ -56,7 +48,7 @@ class set_Edit_Val {
         textControl: "delayPlaybackMS_txt",             Bind: "",
         objName: "--",                                  UpDownOpt: "Range1-9999"
     }
-    toggleEnabledIgnore := {
+    static toggleEnabledIgnore := {
         control: "toggleEnabledIgnore",                 EditPos: "xs Y+4",
         scriptText: "``prem.toggleEnabled()``",         textPos: "X+5 Y+-26",
         otherText: " ``ignore`` value (+offset)",                 otherTextPos: "Y+2",
@@ -64,7 +56,7 @@ class set_Edit_Val {
         textControl: "toggleEnabledIgnore_txt",         Bind: "",
         objName: "--",                                  UpDownOpt: "Range1-999"
     }
-    toggleEnabledOffset := {
+    static toggleEnabledOffset := {
         control: "toggleEnabledOffset",                 EditPos: "xs Y+4",
         scriptText: "``prem.toggleEnabled()``",         textPos: "X+5 Y+-26",
         otherText: " ``offset`` value",                 otherTextPos: "Y+2",
@@ -72,18 +64,4 @@ class set_Edit_Val {
         textControl: "toggleEnabledOffset_txt",         Bind: "",
         objName: "--",                                  UpDownOpt: "Range0-999"
     }
-
-    objs := [this.adTemp, this.adFS, this.autoSave, this.gameCk, this.MIC, this.delayPlayback, this.toggleEnabledIgnore, this.toggleEnabledOffset]
-    static control := []
-    static EditPos := []
-    static scriptText := []
-    static textPos := []
-    static otherText := []
-    static otherTextPos := []
-    static iniInput := []
-    static colour := []
-    static textControl := []
-    static bind := []
-    static objName := []
-    static UpDownOpt := []
 }

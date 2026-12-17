@@ -68,3 +68,7 @@
 <ins>TheArkive</ins>  
 `_socket.ahk`   => : https://github.com/TheArkive/Socket_ahk2/blob/master/_socket.ahk
 > LICENSE: N/A - Freely provided on Github
+
+<ins>owhs</ins>  
+`AxAHK`     => : https://github.com/owhs/AxAHK
+> LICENSE: N/A - Freely provided on Github
