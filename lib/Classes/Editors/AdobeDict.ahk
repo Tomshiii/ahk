@@ -7,8 +7,8 @@
  *
  * Derived classes are expected to declare their own `__app` & override the hooks below.
  * @author tomshi
- * @date 2026/12/08
- * @version 1.0.1
+ * @date 2026/12/17
+ * @version 1.0.2
  ***********************************************************************/
 ; { \\ #Includes
 #Include '%A_Appdata%\tomshi\lib'
@@ -41,6 +41,9 @@ class AdobeDict {
 
     /** @returns {String | Any} ask the UXP plugin for the active UI language, eg. `en-US` */
     static __getActiveLocale() => ""
+
+    /** @returns {String} the host app's resolved locale, eg. `en_US` */
+    static locale() => this.__resolveLocale(this.__getDictDir())
 
     ;// ====== state (assigned per derived class on first write) ======
     static __locale      := ""

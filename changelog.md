@@ -2,8 +2,9 @@
 This release brings along some basic localisation support for *most* `AE`/`Premiere` functions. I cannot guarantee that this localisation extends through my entire repo, but some, if not most functions should now work regardless of which language `AE`/`Premiere` is currently using.
 
 ## Functions
-- ✏️ Added `AdobeDict {`
-    - `premDict {`/`aeDict {` both feed into this class
+- ✏️ Added `AdobeDict {`, `PluginDict {`
+    - Added `premDict {`/`aeDict {` that both feed into `AdobeDict {`
+    - Added `premPluginDict_Universe {` that feeds into `premDict {`
 - ✏️ Added `explorer {`; `toggleView()`, `cycleView()`, `goUp()`
 - ✏️ Added `getSelectedText()`, `isLocked()`
 - ✏️ Add setting `autosave_ae_bg_save` to choose whether `autosave.ahk` saves `After Effects` in the background

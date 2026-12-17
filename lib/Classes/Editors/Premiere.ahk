@@ -4,8 +4,8 @@
  * Functions are not guaranteed to work correctly on previous versions of Premiere. I make an effort to backport as much as I can, but as I only use one version of premiere I am unlikely to catch little niche issues. Please see the version number below to know which version of Premiere I am currently using for testing.
  * @premVer 27.0
  * @author tomshi
- * @date 2026/12/16
- * @version 2.8.5
+ * @date 2026/12/17
+ * @version 2.8.6
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -31,6 +31,7 @@
 #Include Classes\Editors\Premiere_TimelineColours.ahk
 #Include Classes\Editors\AdobeRemoteUXP.ahk
 #Include Classes\Editors\AdobeDict.ahk
+#Include Classes\Editors\PluginDict.ahk
 #Include Classes\winExt.ahk
 #Include Classes\notifyExt.ahk
 #Include Classes\null.ahk
@@ -869,7 +870,10 @@ class Prem extends AdobeRemoteUXP {
                 "kbdSct",       premDict.loc("$$$/dvaeve/ksv/kResDLGShortcutsDlgTitle", "zdictionary_PPRO_{locale}.dat", "Keyboard Shortcuts"),
                 "pref",         premDict.loc("$$$/Premiere/Menu/MainMenu/PremierePro/Preferences", "zdictionary_PPRO_{locale}.dat", "Preferences"),
                 "seqSet",       premDict.loc("$$$/Premiere/DLG/SequenceSettingsDialog/kResDLGSequenceSettingsDialogTitle", "zdictionary_PPRO_{locale}.dat", "Sequence Settings"),
-                "openProj",     premDict.loc("$$$/Frontend/Application/OpenProject", "zdictionary_PPRO_{locale}.dat", "Open Project")
+                "openProj",     premDict.loc("$$$/Frontend/Application/OpenProject", "zdictionary_PPRO_{locale}.dat", "Open Project"),
+
+                ;// other plugins
+                "plugin_universe_preset_wintitle", premPluginDict_Universe.loc("ccui.cpp.ModalBrowser.windowTitleDefault")
             )
         }
 
@@ -5717,6 +5721,12 @@ class premDict extends AdobeDict {
     static __getWinTitle()        => prem.winTitle
     static __getInstalledLocale() => prem.__getPremLocale()
     static __getActiveLocale()    => prem.__remoteUXP('properties/getLocale')
+}
+
+class premPluginDict_Universe extends PluginDict {
+    static __host := premDict
+    static exists() => (DirExist(this.__getPluginDir()))
+    static __getPluginDir() =>  "C:\ProgramData\Maxon\Universe\translations\ccui"
 }
 
 class PremHotkeys {
