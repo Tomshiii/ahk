@@ -18,6 +18,7 @@ import type {
     VideoClipTrackItem,
     ProjectItem,
     Project,
+    AppPreference
 } from "@adobe/premierepro";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -3232,4 +3233,85 @@ export async function toggleTrackTargeted(tracks: string, audioOrVideo?: string)
     }
 
     return success;
+}
+
+const SETTINGS: Record<string, string | number | boolean> = {
+    AUTO_PEAK_GENERATION: true,
+    MULTITHREADED_PEAKFILE_GENERATION: true,
+    IMPORT_WORKSPACE: true,
+    SHOW_QUICKSTART_DIALOG: false,
+    SHOW_LOAD_ERROR_DIALOG: true,
+    WRITE_CLIP_MARKERS_TO_XMP: false,
+    ALLOW_DUPLICATE_MEDIA_DURING_PROJECT_IMPORT: false,
+    SELECTION_FOLLOWS_PLAYHEAD: false,
+    IMPORT_EXPORTED_FRAMES_INTO_PROJECT: false,
+    UNDO_MAX_LEVELS: 1000,
+    DEFAULT_VIDEO_TRANSITION: "AE.AE_Impact_Dissolve",
+    DEFAULT_VIDEO_TRANSITION_DURATION_IN_FRAMES: 10,
+    DEFAULT_AUDIO_TRANSITION_DURATION_IN_SECONDS: 1,
+    DEFAULT_AUDIO_TRANSITION_DURATION_UNIT: 0,
+    STILL_IMAGES_DEFAULT_FRAMERATE: 8475667200,
+    STILL_IMAGES_DEFAULT_IS_DROP_FRAME: 1,
+
+    LABEL_DEFAULT_BIN: 7,
+    LABEL_DEFAULT_SEQUENCE: 5,
+    LABEL_DEFAULT_VIDEO: 0,
+    LABEL_DEFAULT_AUDIO: 2,
+    LABEL_DEFAULT_AV: 1,
+    LABEL_DEFAULT_STILL: 3,
+    LABEL_DEFAULT_DYNAMIC_LINK: 6,
+    LABEL_DEFAULT_CAPTIONS: 7,
+}
+
+// [name, color], array position = label index
+const LABELS: [string, number][] = [
+    ["Violet", 14717094],
+    ["Iris", 13408882],
+    ["Caribbean", 10016297],
+    ["Lavender", 14910691],
+    ["Cerulean", 14597935],
+    ["Forest", 5814353],
+    ["--Mully(Rose)", 10776567],
+    ["--Juicy(Mango)", 1740249],
+    ["Purple", 9917079],
+    ["--Narrator(Blue)", 14051621],
+    ["--Eddie(Teal)", 8421376],
+    ["Magenta", 15151847],
+    ["Tan", 9814478],
+    ["Red", 4868819],
+    ["Brown", 5992847],
+    ["--Josh(Yellow)", 6611682],
+]
+
+LABELS.forEach(([name, color], i) => {
+    SETTINGS[`LABEL_NAME_${i}`] = name
+    SETTINGS[`LABEL_COLOR_${i}`] = color
+})
+
+/**
+ * set my individual preferences
+ */
+export async function setMyPreferences() {
+    const keys = ppro.Constants.PreferenceKey as Record<string, any>
+
+    for (const [name, value] of Object.entries(SETTINGS)) {
+        const key = keys[name]
+        if (key === undefined) {
+            console.warn(`Unknown preference key: ${name}`)
+            continue
+        }
+
+        return await ppro.AppPreference.setValue(key, value, ppro.Constants.PropertyType.PERSISTENT)
+    }
+}
+
+/**
+ * return preference value
+ */
+export async function getPreference(prefKey: any): Promise<any> {
+    const key = ppro.Constants.PreferenceKey[prefKey]
+    if (key === undefined) {
+        return null
+    }
+    return await ppro.AppPreference.getValue(key)
 }
