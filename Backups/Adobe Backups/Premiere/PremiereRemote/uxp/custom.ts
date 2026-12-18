@@ -2715,9 +2715,10 @@ export async function isPanelOpen(): Promise<string> {
 /**
  * Match selected clips to the span of the selected clip(s) on the lowest track index.
  * If several clips are selected on that lowest track, the earliest start and the latest end define the range.
+ * @param {String} [startMode] may be "move" or "trim". Defines how the top most track will be adjusted to match the lowest. "move" will move the top track to the same relative starting position before expanding the end point to match. "trim" will extend both the start/end points of the top track until it matches the bottom. Defaults to "move"
  * @returns {void}
  */
-export async function matchSelectedClipsToLowestTrack(): Promise<void> {
+export async function matchSelectedClipsToLowestTrack(startMode: "move" | "trim" = "move"): Promise<void> {
     const project = await ppro.Project.getActiveProject();
     if (!project) {
         helpers.notify("No active project.");
@@ -2801,41 +2802,107 @@ export async function matchSelectedClipsToLowestTrack(): Promise<void> {
         return;
     }
 
-    // --- Apply in two passes (see earlier explanation) ---
-    //   Moving later:   extend end first, then trim start.
-    //   Moving earlier: extend start first, then trim end.
-    const movesLater = (t: any) => refStartTicks > t.start.ticksNumber;
-    const needsStart = (t: any) => t.start.ticksNumber !== refStartTicks;
-    const needsEnd = (t: any) => t.end.ticksNumber !== refEndTicks;
+    // --- Apply ---
+    const refDur = refEndTicks - refStartTicks;
 
-    const pass1 = targets.filter((t) => (movesLater(t) ? needsEnd(t) : needsStart(t)));
-    if (pass1.length > 0) {
-        await project.lockedAccess(() =>
-            project.executeTransaction((ca) => {
-                for (const t of pass1) {
-                    ca.addAction(
-                        movesLater(t)
-                            ? t.item.createSetEndAction(refEnd)
-                            : t.item.createSetStartAction(refStart)
-                    );
-                }
-            }, "Match selected clips to lowest track (1/2)")
-        );
-    }
+    switch (startMode) {
+        case "trim": {
+            // Adjust start and end independently (original behaviour).
+            //   Moving later:   extend end first, then trim start.
+            //   Moving earlier: extend start first, then trim end.
+            const movesLater = (t: any) => refStartTicks > t.start.ticksNumber;
+            const needsStart = (t: any) => t.start.ticksNumber !== refStartTicks;
+            const needsEnd = (t: any) => t.end.ticksNumber !== refEndTicks;
 
-    const pass2 = targets.filter((t) => (movesLater(t) ? needsStart(t) : needsEnd(t)));
-    if (pass2.length > 0) {
-        await project.lockedAccess(() =>
-            project.executeTransaction((ca) => {
-                for (const t of pass2) {
-                    ca.addAction(
-                        movesLater(t)
-                            ? t.item.createSetStartAction(refStart)
-                            : t.item.createSetEndAction(refEnd)
-                    );
-                }
-            }, "Match selected clips to lowest track (2/2)")
-        );
+            const pass1 = targets.filter((t) => (movesLater(t) ? needsEnd(t) : needsStart(t)));
+            if (pass1.length > 0) {
+                await project.lockedAccess(() =>
+                    project.executeTransaction((ca) => {
+                        for (const t of pass1) {
+                            ca.addAction(
+                                movesLater(t)
+                                    ? t.item.createSetEndAction(refEnd)
+                                    : t.item.createSetStartAction(refStart)
+                            );
+                        }
+                    }, "Match selected clips to lowest track (1/2)")
+                );
+            }
+
+            const pass2 = targets.filter((t) => (movesLater(t) ? needsStart(t) : needsEnd(t)));
+            if (pass2.length > 0) {
+                await project.lockedAccess(() =>
+                    project.executeTransaction((ca) => {
+                        for (const t of pass2) {
+                            ca.addAction(
+                                movesLater(t)
+                                    ? t.item.createSetStartAction(refStart)
+                                    : t.item.createSetEndAction(refEnd)
+                            );
+                        }
+                    }, "Match selected clips to lowest track (2/2)")
+                );
+            }
+            break;
+        }
+
+        case "move": {
+            // Keep the in-point: slide the clip, then fix the length.
+            //   Moving later:   resize in place to the reference duration, then move.
+            //   Moving earlier: move, then resize to the reference end.
+            const mkTicks = (n: number) => ppro.TickTime.createWithTicks(String(n));
+            const deltaOf = (t: any) => refStartTicks - t.start.ticksNumber;
+
+            const pass1 = targets.filter((t) => {
+                const d = deltaOf(t);
+                if (d > 0) return t.end.ticksNumber !== t.start.ticksNumber + refDur; // needs resize
+                if (d < 0) return true;                                               // needs move
+                return t.end.ticksNumber !== refEndTicks;                             // resize only
+            });
+            if (pass1.length > 0) {
+                await project.lockedAccess(() =>
+                    project.executeTransaction((ca) => {
+                        for (const t of pass1) {
+                            const d = deltaOf(t);
+                            ca.addAction(
+                                d > 0
+                                    ? t.item.createSetEndAction(mkTicks(t.start.ticksNumber + refDur))
+                                    : d < 0
+                                        ? t.item.createMoveAction(mkTicks(d))
+                                        : t.item.createSetEndAction(refEnd)
+                            );
+                        }
+                    }, "Match selected clips to lowest track (1/2)")
+                );
+            }
+
+            const pass2 = targets.filter((t) => {
+                const d = deltaOf(t);
+                if (d > 0) return true;                                  // needs move
+                if (d < 0) return t.end.ticksNumber + d !== refEndTicks; // needs resize after move
+                return false;
+            });
+            if (pass2.length > 0) {
+                await project.lockedAccess(() =>
+                    project.executeTransaction((ca) => {
+                        for (const t of pass2) {
+                            const d = deltaOf(t);
+                            ca.addAction(
+                                d > 0
+                                    ? t.item.createMoveAction(mkTicks(d))
+                                    : t.item.createSetEndAction(refEnd)
+                            );
+                        }
+                    }, "Match selected clips to lowest track (2/2)")
+                );
+            }
+            break;
+        }
+
+        default: {
+            const unreachable: never = startMode; // compile error if a mode is added but not handled
+            throw new Error(`Unknown startMode: ${unreachable}`);
+        }
     }
 }
 

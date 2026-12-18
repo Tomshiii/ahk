@@ -50,6 +50,7 @@ Give it a try!
 - ✏️ Added `custom/`; `selectAllClipsAtPlayhead()`, `checkTrackIsTargeted()`, `toggleTrackTargeted()`
 - ✅ Fixed `trackLocks/toggleTrackLocks()` using incorrect indexes
 - 📋 Various functions now take into consideration locked tracks *(in Premiere v27.1+)*
+- 📋 `matchSelectedClipsToLowestTrack()` now accepts parameter `startMode`
 
 📍 `addMatchedAdjustmentLayer()`
 - ✅ Fixed adjustment layers potentially being a frame short in sequences with a framerate other than 29.97
