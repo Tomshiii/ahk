@@ -14,7 +14,7 @@
  * @author DepthTrawler, g33k
  * @link [original post](https://discord.com/channels/115993023636176902/1209347616513720342/1209485394270224406)
  */
-pipeCommand(Target, WorkingDir := "", returnObj := false, Encoding := "CP0", PipeBufferKB := 64) {
+pipeCommand(Target, WorkingDir := "", returnObj := false, Encoding := "CP0", PipeBufferKB := 64, timeoutMs := 0) {
 	static NULLCHAR := 1
 	ReadStdErr := Object()
 	ReadStdErr.Ptr := 0
@@ -81,11 +81,21 @@ pipeCommand(Target, WorkingDir := "", returnObj := false, Encoding := "CP0", Pip
 	if !CreateProcess {
 		throw OSError(A_LastError)
 	}
+	hProc := NumGet(PROCESS_INFORMATION, 0, "Ptr")
+	deadline := timeoutMs ? A_TickCount + timeoutMs : 0
 	; The write pipes must be closed before reading the output so release the object.
 	WriteStdErr := ""
 	WriteStdOut := ""
+	timedOut := false
 	while PeekNamedPipe(ReadStdErr, &BytesAvail := 0) {
 		if !BytesAvail {
+			if deadline && A_TickCount > deadline {
+				timedOut := true
+				DllCall("TerminateProcess", "Ptr", hProc, "UInt", 1)
+				DllCall("WaitForSingleObject", "Ptr", hProc, "UInt", 1000)  ; let the exit code settle
+				break
+			}
+			Sleep(10)
 			continue
 		}
 		BufferObj := Buffer(BytesAvail + NULLCHAR)
@@ -101,6 +111,13 @@ pipeCommand(Target, WorkingDir := "", returnObj := false, Encoding := "CP0", Pip
 	StdErr := RegExReplace(StdErr ?? "", "\r?\n$")
 	while PeekNamedPipe(ReadStdOut, &BytesAvail := 0) {
 		if !BytesAvail {
+			if deadline && A_TickCount > deadline {
+				timedOut := true
+				DllCall("TerminateProcess", "Ptr", hProc, "UInt", 1)
+				DllCall("WaitForSingleObject", "Ptr", hProc, "UInt", 1000)  ; let the exit code settle
+				break
+			}
+			Sleep(10)
 			continue
 		}
 		BufferObj := Buffer(BytesAvail + NULLCHAR)
@@ -124,7 +141,7 @@ pipeCommand(Target, WorkingDir := "", returnObj := false, Encoding := "CP0", Pip
 	DllCall("kernel32.dll\CloseHandle", "Ptr", Handle)
 
     if returnObj = true
-	    return {StdErr: StdErr ?? "", StdOut: StdOut ?? "", ExitCode: ExitCode}
+	    return {StdErr: StdErr ?? "", StdOut: StdOut ?? "", ExitCode: ExitCode, TimedOut: timedOut}
     else
         return ((StdOut != "") ? StdOut : StdErr)
 

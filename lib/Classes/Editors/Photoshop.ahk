@@ -3,8 +3,8 @@
  * Last tested in the version of Photoshop listed below
  * @psVer 27.1
  * @author tomshi
- * @date 2026/12/01
- * @version 1.3.9
+ * @date 2026/12/22
+ * @version 1.3.19
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -24,11 +24,15 @@
 class PS {
 
     __New() {
-        regInst := this.__isRegInstalledVer()
+
         if A_ScriptName != "Core Functionality.ahk" && winExt.ExistRegex("Core Functionality.ahk",,,, true) {
             try this.__localeWarn := CLSID_Objs.loadProp("ps", "__localeWarn")
         }
-        if regInst != false && !this.__localeWarn {
+        if !this.__localeWarn {
+            if !this.regInst
+                this.regInst := this.__isRegInstalledVer()
+            if !this.regInst
+                goto noReg
             locale := this.__getPsLocale()
             if locale != "en_US" || !InStr(locale, "en_US") {
                 if A_ScriptName != "Core Functionality.ahk"
@@ -38,6 +42,7 @@ class PS {
                 notifyExt.showIfNotExist('localeNotUS', '⚠️ Locale Mismatch ⚠️', 'This repo uses hard coded UIA values that are generally expected to be in US English. If your system is in another Locale, these UIA values may be different and you may encounter issues.',,,, 'pos=CT dur=10 tali=Center mali=Center bc=0x6A0000 bdr=Red show=Fade@250 hide=Fade@250 maxW=400')
             }
         }
+        noReg:
     }
 
     static exeTitle := Editors.Photoshop.winTitle
@@ -45,6 +50,7 @@ class PS {
     static class := Editors.Photoshop.class
     static path := ptf["Photoshop"]
     static __localeWarn := false
+    static regInst := ""
 
 
     static __isRegInstalledVer() => determineAdobeVer({baseName: "Photoshop.exe", beta: "Photoshop.exe"})

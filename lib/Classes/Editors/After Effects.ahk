@@ -3,8 +3,8 @@
  * Functions are not guaranteed to work correctly on previous versions of AE. Please see the version number below to know which version of AE I am currently using for testing.
  * @aeVer 27.0
  * @author tomshi
- * @date 2026/12/08
- * @version 1.8.1
+ * @date 2026/12/22
+ * @version 1.8.2
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -78,11 +78,14 @@ class AE extends AdobeRemoteUXP {
             }
         }
 
-        regInst := this.__isRegInstalledVer()
         node    := this.__isNodeInstalled()
         cepInst := this.__isRemoteInstalled()
         uxpInst := this.__isUXPInstalled()
-        if A_ScriptName = "Core Functionality.ahk" && regInst != false && node != false && cepInst != false {
+        if A_ScriptName = "Core Functionality.ahk" && node != false && cepInst != false {
+            if !this.regInst
+                this.regInst := this.__isRegInstalledVer()
+            if this.regInst = false
+                goto notCore
             ;// check for aeremote and NPM before setting timer
             extensionsPath := A_AppData "\Adobe\CEP\extensions"
             remotePath     := extensionsPath "\AERemote"
@@ -92,10 +95,14 @@ class AE extends AdobeRemoteUXP {
                 ; SetTimer(this.__checkRemote.Bind(this, this.portUXP, "uxp"), 2000)
             }
         }
-        if A_ScriptName = "Core Functionality.ahk" && regInst != false && node != false && uxpInst != false
-            SetTimer(this.__checkRemote.Bind(this, this.portUXP, "uxp"), 2000)
+        notCore:
+        if A_ScriptName = "Core Functionality.ahk" && node != false && uxpInst != false {
+            if this.regInst != "" && this.regInst != false
+                SetTimer(this.__checkRemote.Bind(this, this.portUXP, "uxp"), 2000)
+        }
     }
 
+    static regInst := ""
     static __checkedInstall := false
     static __localeWarn     := false
     static ignoreWins := ["- Tomshi Installer", "Install Tomshi AHK", "uninstall.ahk", "closeAll.ahk", "reloadAll.ahk"]
@@ -302,20 +309,21 @@ class AE extends AdobeRemoteUXP {
         }
 
         ;// ensure minimum version
-        regInstalledVer := this.__isRegInstalledVer()
-        switch regInstalledVer {
+        if !this.regInst
+            this.regInst := this.__isRegInstalledVer()
+        switch this.regInst {
             case false:
                 (A_ScriptName != "Core Functionality.ahk" && !this.__ignoreWinExist()) ? errorLog(TargetError("After Effects is not currently installed or the incorrect version is set.", -1),,, true) : errorLog(TargetError("After Effects is not currently installed or the incorrect version is set.", -1))
             default:
-                if VerCompare(regInstalledVer.version, this.minVer) < 0 {
-                    (A_ScriptName != "Core Functionality.ahk" && !this.__ignoreWinExist()) ? errorLog(TargetError("Installed version of After Effects is not supported.`nMin version: " this.minVer, -1, regInstalledVer.version),,, true) : errorLog(TargetError("Installed version of After Effects is not supported.`nMin version: " this.minVer, -1, regInstalledVer.version))
+                if VerCompare(this.regInst.version, this.minVer) < 0 {
+                    (A_ScriptName != "Core Functionality.ahk" && !this.__ignoreWinExist()) ? errorLog(TargetError("Installed version of After Effects is not supported.`nMin version: " this.minVer, -1, this.regInst.version),,, true) : errorLog(TargetError("Installed version of After Effects is not supported.`nMin version: " this.minVer, -1, this.regInst.version))
                 }
         }
 
         if A_ScriptName != "Core Functionality.ahk" && winExt.ExistRegex("Core Functionality.ahk",,,, true) {
             try this.__localeWarn := CLSID_Objs.loadProp("ae", "__localeWarn")
         }
-        if regInstalledVer != false && !this.__localeWarn {
+        if this.regInst != false && !this.__localeWarn {
             locale := this.__getAELocale()
             if locale != "en_US" || !InStr(locale, "en_US") {
                 if A_ScriptName != "Core Functionality.ahk"

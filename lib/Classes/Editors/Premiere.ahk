@@ -4,8 +4,8 @@
  * Functions are not guaranteed to work correctly on previous versions of Premiere. I make an effort to backport as much as I can, but as I only use one version of premiere I am unlikely to catch little niche issues. Please see the version number below to know which version of Premiere I am currently using for testing.
  * @premVer 27.0
  * @author tomshi
- * @date 2026/12/17
- * @version 2.8.6
+ * @date 2026/12/22
+ * @version 2.8.7
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -113,8 +113,11 @@ class Prem extends AdobeRemoteUXP {
             this.__determineTheme()
         }
 
-        regInst := this.__isRegInstalledVer()
-        if A_ScriptName = "Core Functionality.ahk" && regInst != false && this.__isNodeInstalled() != false {
+        if A_ScriptName = "Core Functionality.ahk" && this.__isNodeInstalled() != false {
+            if !this.regInst
+                this.regInst := this.__isRegInstalledVer()
+            if this.regInst = false
+                goto notCore
             ;// check for premremote and NPM before setting timers
             getNPM := cmd.result('powershell -c "Get-Command -Name npm -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1"')
             if (getNPM != false && getNPM != "") {
@@ -128,8 +131,10 @@ class Prem extends AdobeRemoteUXP {
             if !WinEvent.IsRegistered("Close", this.windowLocale_clipFXTitle A_Space this.exeTitle)
                 WinEvent.Close((*) => (this.__disableMulticamOnAudioEffect("enable", this.windowLocale_clipFXTitle A_Space this.exeTitle)), this.windowLocale_clipFXTitle A_Space this.exeTitle)
         }
+        notCore:
     }
 
+    static regInst := ""
     static __checkedInstall := false
     static __localeWarn     := false
     static ignoreWins := ["- Tomshi Installer", "Install Tomshi AHK", "uninstall.ahk", "closeAll.ahk", "reloadAll.ahk", "installNode.ahk"]
@@ -167,21 +172,22 @@ class Prem extends AdobeRemoteUXP {
         }
 
         ;// ensure minimum version
-        regInst := this.__isRegInstalledVer()
-        switch regInst {
+        if !this.regInst
+            this.regInst := this.__isRegInstalledVer()
+        switch this.regInst {
             case false: (A_ScriptName != "Core Functionality.ahk" && !this.__ignoreWinExist()) ? errorLog(TargetError("Premiere is not currently installed or the incorrect version is set.", -1),,, true) : errorLog(TargetError("Premiere is not currently installed or the incorrect version is set.", -1))
 
             default:
-                if VerCompare(regInst.version, this.minVer) < 0 {
+                if VerCompare(this.regInst.version, this.minVer) < 0 {
                     ;// throw
-                    errorLog(TargetError("Installed version of Premiere is not supported.`nMin version: " this.minVer, -1, regInst.version),,, true)
+                    errorLog(TargetError("Installed version of Premiere is not supported.`nMin version: " this.minVer, -1, this.regInst.version),,, true)
                 }
         }
 
         if A_ScriptName != "Core Functionality.ahk" && winExt.ExistRegex("Core Functionality.ahk",,,, true) {
             try this.__localeWarn := CLSID_Objs.loadProp("prem", "__localeWarn")
         }
-        if regInst != false && !this.__localeWarn {
+        if this.regInst != false && !this.__localeWarn {
             locale := this.__getPremLocale()
             if locale != "en_US" || !InStr(locale, "en_US") {
                 if A_ScriptName != "Core Functionality.ahk"

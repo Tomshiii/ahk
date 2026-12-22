@@ -1,7 +1,7 @@
 /************************************************************************
  * @author tomshi
- * @date 2026/12/18
- * @version 3.0.1
+ * @date 2026/12/19
+ * @version 3.0.2
  ***********************************************************************/
 ; { \\ #Includes
 #Include '%A_Appdata%\tomshi\lib'
@@ -209,6 +209,7 @@ settingsGUI()
 
     ;----------------------------------------------------------------------------------------------------------------------------------
     g.OnClose(onClose)
+    try DllCall("shell32\SetCurrentProcessExplicitAppUserModelID", "WStr", "Tomshiii.SettingsGUI")
     g.Show()
     ; g.AlwaysOnTop(true)
     SetTimer(statecheck, 1000)

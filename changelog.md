@@ -20,6 +20,7 @@ Give it a try!
 - ✅ Fixed `startup().monitorAlert()` failing to add new monitors
 - 📋 `ffmpeg().all_XtoY()` now shows `Notify` progress bars
 - 📋 `clip.search()` now accepts parameter `searchString`
+- 📋 `cmd.result()` now accepts parameter `timeout`
 
 ### 📝 `prem {`
 - ✏️ Added `premDict {`

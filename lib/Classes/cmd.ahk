@@ -2,8 +2,8 @@
  * @description a class to contain often used cmd functions
  * @file cmd.ahk
  * @author tomshi
- * @date 2026/12/15
- * @version 1.3.5.1
+ * @date 2026/12/22
+ * @version 1.3.6
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -88,9 +88,10 @@ class cmd {
      * @param {Boolean} [hide=true] whether you wish for the command to run with no visible window
      * @param {Boolean} [returnObj=false] whether you wish for the function to return a string containing the response or an object containing the response, both output streams and the `ExitCode`
      * @param {String} [workingDir=""] the working dir to use
+     * @param {Integer} [timeout=0] `0` will wait forever, else the time you wish to wait before termination in `ms`
      * @returns {String | Object}
      * - `returnObj = false`: a string containing `StdOut`, or `StdErr` if `StdOut` is empty.
-     * - `returnObj = true`: an object `{response, StdOut, StdErr, ExitCode}`, where `response` is `StdOut`, or `StdErr` if `StdOut` is empty. The shape is the same whether `hide` is `true` or `false`.
+     * - `returnObj = true`: an object `{response, StdOut, StdErr, ExitCode, TimedOut}`, where `response` is `StdOut`, or `StdErr` if `StdOut` is empty. The shape is the same whether `hide` is `true` or `false`.
      *
      * **`hide = true`** runs through `pipeCommand()` (`CREATE_NO_WINDOW`). If `command` contains any of `& | < > ^ %` it is run through `cmd /S /C "command"` so the shell can interpret those operators. Otherwise it is launched directly, and if that launch throws it falls back to `cmd /S /C`.
      *
@@ -98,7 +99,7 @@ class cmd {
      *
      * Always check `ExitCode` for success rather than testing whether the output is empty.
      */
-    static result(command, hide := true, returnObj := false, workingDir := "") {
+    static result(command, hide := true, returnObj := false, workingDir := "", timeout := 0) {
         if (hide != true && hide != false) || (returnObj != true && returnObj != false) || Type(command) != "string" {
             ;// throw
             errorLog(PropertyError("Incorrect value type in Parameter #1", -1),,, 1)
@@ -107,29 +108,47 @@ class cmd {
         if !hide {
             if (workingDir != "")
                 command := 'cd /d "' workingDir '" && ' command
-            shell  := ComObject("WScript.Shell")
-            exec   := shell.Exec(A_ComSpec " /C " command)
-            stdOut := exec.StdOut.ReadAll()
-            stdErr := exec.StdErr.ReadAll()
-            resp   := cmd.__whichOutput(stdOut, stdErr)
+            shell := ComObject("WScript.Shell")
+            exec  := shell.Exec(A_ComSpec ' /S /C "' command '"')
+
+            timedOut := false
+            if timeout {
+                deadline := A_TickCount + timeout
+                while exec.Status = 0 {
+                    if A_TickCount > deadline {
+                        timedOut := true
+                        try RunWait(A_ComSpec ' /C taskkill /F /T /PID ' exec.ProcessID,, "Hide")
+                        try exec.Terminate()
+                        break
+                    }
+                    Sleep(25)
+                }
+            }
+
+            stdOut := stdErr := ""
+            if !timedOut {
+                stdOut := exec.StdOut.ReadAll()
+                stdErr := exec.StdErr.ReadAll()
+            }
+            resp := cmd.__whichOutput(stdOut, stdErr)
             if !returnObj
                 return resp
-            return {response: resp, StdOut: stdOut, StdErr: stdErr, ExitCode: exec.ExitCode}
+            return {response: resp, StdOut: stdOut, StdErr: stdErr, ExitCode: exec.ExitCode, TimedOut: timedOut}
         }
 
         shellCmd := A_ComSpec ' /S /C "' command '"'
         unquoted := RegExReplace(command, '"[^"]*"')
         if RegExMatch(unquoted, "[&|<>^%]")
-            r := pipeCommand(shellCmd, workingDir, returnObj)
+            r := pipeCommand(shellCmd, workingDir, returnObj,,, timeout)
         else {
-            try r := pipeCommand(command, workingDir, returnObj)
+            try r := pipeCommand(command, workingDir, returnObj,,, timeout)
             catch
-                r := pipeCommand(shellCmd, workingDir, returnObj)
+                r := pipeCommand(shellCmd, workingDir, returnObj,,, timeout)
         }
 
         if !returnObj
             return r
-        return {response: this.__whichOutput(r.StdOut, r.StdErr), StdOut: r.StdOut, StdErr: r.StdErr, ExitCode: r.ExitCode}
+        return {response: this.__whichOutput(r.StdOut, r.StdErr), StdOut: r.StdOut, StdErr: r.StdErr, ExitCode: r.ExitCode, TimedOut: r.TimedOut}
     }
 
     /**

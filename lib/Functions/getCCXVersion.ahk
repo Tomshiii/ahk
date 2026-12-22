@@ -56,8 +56,10 @@ getExtensionVersion(extName := "PremiereRemote", prog := "", workDir := ptf.Prog
     if prog = ""
         prog := progFor.Get(extName, "Premiere Pro")
 
-    output := cmd.result('.\UnifiedPluginInstallerAgent.exe /list "' prog '"',,, workDir)
-    if RegExMatch(output, "m)^\s*\w+\s+" RegExEscape(extName) "\s+(\S+)\s*$", &m)
+    output := cmd.result('"' workDir '\UnifiedPluginInstallerAgent.exe" /list "' prog '"',, true, workDir, 8000)
+    if output.TimedOut
+        return false
+    if RegExMatch(output.response, "m)^\s*\w+\s+" RegExEscape(extName) "\s+(\S+)\s*$", &m)
         return m[1]
     return ""
 }
