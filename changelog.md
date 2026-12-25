@@ -15,6 +15,9 @@ Give it a try!
 - ✏️ Added `getSelectedText()`, `isLocked()`
 - ✏️ Add setting `autosave_ae_bg_save` to choose whether `autosave.ahk` saves `After Effects` in the background
     - Adjustable in `settingsGUI()`
+- ✏️ Added `BT {`
+    - Added `getBattery()`, `getDeviceTable()`
+    - Moved `WinGet.isBluetoothConnected()` => `BT.isConnected()`
 - ✅ Fixed `premUIA_Values {` failing to determine the `Project` window in Premiere v27.1
 - ✅ Fixed `switchTo.windowSpy()` not refocusing `Window Spy` if already open
 - ✅ Fixed `startup().monitorAlert()` failing to add new monitors

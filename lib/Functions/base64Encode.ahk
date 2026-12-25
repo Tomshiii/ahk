@@ -1,7 +1,8 @@
-Base64Encode(pString) {
-    length := StrPut(pString, "UTF-8") - 1
-    bin := Buffer(length, 0)
-    StrPut(pString, bin, length, "UTF-8")
+Base64Encode(pString, encoding := "UTF-8") {
+    size := StrPut(pString, encoding)        ;// bytes, including the null terminator
+    bin := Buffer(size, 0)
+    StrPut(pString, bin, encoding)
+    length := size - StrPut("", encoding)    ;// exclude the null terminator
 
     DllCall("crypt32.dll\CryptBinaryToStringA"
         , "ptr", bin, "uint", length, "uint", 0x40000001, "ptr", 0, "uint*", &base64Length := 0)
