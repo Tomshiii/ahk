@@ -1,7 +1,7 @@
 /************************************************************************
  * @author tomshi
  * @date 2026/12/25
- * @version 3.0.3
+ * @version 3.0.4
  ***********************************************************************/
 ; { \\ #Includes
 #Include '%A_Appdata%\tomshi\lib'
@@ -76,7 +76,10 @@ settingsGUI()
         ExitOnClose: false, ;// this is a function inside a running script, closing it must NOT end the script
         AutoRestart: false, ;// see the note about `tools\RegisterBrowserEmulation.ahk` in the AxAHK readme
         ;// row descriptions are one line with an ellipsis by default - let them wrap & keep the newlines from `values.json`
+        ;// `.sref` is the styling for script/function names within descriptions (see `highlight()`)
         Css: ".card-row .desc { white-space: pre-line; overflow: visible; text-overflow: clip; }"
+           . " .card-row .desc .sref { font-family: Consolas, monospace; font-weight: 700; color: #6cb8ff; }"
+           . " body.theme-light .card-row .desc .sref { color: #005a9e; }"
     })
 
     ;----------------------------------------------------------------------------------------------------------------------------------
@@ -208,6 +211,7 @@ settingsGUI()
     g.OnReady(addSidebarButtons)
 
     ;----------------------------------------------------------------------------------------------------------------------------------
+    g.OnReady(highlightAll)
     g.OnClose(onClose)
     try DllCall("shell32\SetCurrentProcessExplicitAppUserModelID", "WStr", "Tomshiii.SettingsGUI")
     g.Show()
@@ -246,7 +250,25 @@ settingsGUI()
 
     /** changes the second line of a setting row (needs the window to exist) */
     setDesc(rowID, text) {
-        try g.El(rowID).querySelector(".desc").innerText := text
+        try {
+            el := g.El(rowID).querySelector(".desc")
+            el.innerText := text
+            highlight(el)
+        }
+    }
+
+    /** wraps every script (`name.ahk`) & function (`name()`) mentioned within an element in a styled `<span>` */
+    highlight(el) {
+        ;// script names that contain spaces have to be listed explicitly. `\x60` is a backtick
+        static needle := "\x60?((?:adobe fullscreen check|Multi-Instance Close)\.ahk|[\w-]+\.ahk\b|\b[A-Za-z_]\w*(?:\.\w+)*\([^()<>]*\))\x60?"
+        el.innerHTML := RegExReplace(el.innerHTML, needle, '<span class="sref">$1</span>')
+    }
+
+    /** styles the names in every row description once the page exists */
+    highlightAll(*) {
+        nodes := g.Doc.querySelectorAll(".card-row .desc")
+        loop nodes.length
+            highlight(nodes.item(A_Index - 1))
     }
 
     /** enables/disables a control. The library only restyles some controls, so the real element is disabled as well */

@@ -60,7 +60,7 @@
   "adobeExeOverride": {
     "title": "Adobe Version Override",
     "tooltip": {
-      "true": "Startup scripts will set the current Premiere Pro and After Effects version based off the current installed version.\nNote: startup.adobeVerOverride() must be called in one of the user's scripts",
+      "true": "Startup scripts will set the current Premiere Pro and After Effects version based off the current installed version.\nNote: startup().adobeVerOverride() must be called in one of the user's scripts",
       "false": "The current versions of Premiere Pro and After Effects must be set by the user"
     }
   },
@@ -74,8 +74,8 @@
   "show_adobe_vers_startup": {
     "title": "Show Adobe Versions at Startup",
     "tooltip": {
-      "true": "Currently selected Adobe versions will be shown to the user during script startup",
-      "false": "Currently selected Adobe versions will not be shown to the user during script startup"
+      "true": "Currently selected Adobe versions will be shown to the user during script startup when using `startup().adobeVerOverride()`",
+      "false": "Currently selected Adobe versions will not be shown to the user during script startup when using `Startup().adobeVerOverride()`"
     }
   },
   "Use_Thio_MButton": {
