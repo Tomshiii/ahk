@@ -65,7 +65,7 @@ Give it a try!
 - ✅ Fixed `UXP` extension silently erroring during load
 
 ### 📝 `ptf {`
-- ✏️ Added `ProgCommon`, `ProgCommon32`, `UserProfile`
+- ✏️ Added `ProgCommon`, `ProgCommon32`, `UserProfile`, `StreamdeckAHK`
 - 📋 `LocalAppData`/`ProgFi`/`ProgFi32` now use `EnvGet()`
     - These vars are now used more broadly across most scripts
 

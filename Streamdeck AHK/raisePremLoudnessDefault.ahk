@@ -7,12 +7,13 @@ str := '{"DefaultLoudness":{"type":"float","value":-23}'
 repString := StrReplace(str, "-23", "-14")
 
 premVer := CLSID_Objs.loadProp("UserSettings", "premVer")
-year := SubStr(premVer, 2, 4) ;// eg v26.0.2
+year := SubStr(premVer, 2, 3) "0"
 path := A_MyDocuments "\Adobe\Premiere Pro\" year "\Profile-" A_UserName "\Settings\EssentialSound\Default\dialog\(Config).essentialsound"
 pathAppdata := A_AppData "\Adobe\Premiere Pro\" year "\EssentialSound\Default\dialog\(Config).essentialsound"
 
 __create(path)
-__create(pathAppdata)
+if FileExist(pathAppdata)
+    __create(pathAppdata)
 
 __create(path) {
     SplitPath(path,, &dir,, &name)

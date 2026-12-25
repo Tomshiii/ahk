@@ -2,8 +2,8 @@
  * @description my version of the `HotkeylessAHK` file
  * @link https://github.com/sebinside/HotkeylessAHK
  * @author sebinside, tomshi
- * @date 2026/12/15
- * @version 1.1.32
+ * @date 2026/12/25
+ * @version 1.1.33
  ***********************************************************************/
 
 #Requires AutoHotkey v2.0
@@ -75,7 +75,7 @@ Class CustomFunctions {
     setupMusicTracks(audioType := "Standard")                => OtherFuncs.setupMusicTracks(audioType)
     attachMissingProxies()                                   => (OtherFuncs.attachMissingProxies())
 
-    reclone_syncDir(which)                                   => (Run(ptf.rootDir "\Streamdeck AHK\rclone\syncDir.ahk " which))
+    reclone_syncDir(which)                                   => (Run(ptf.StreamDeckAHK "\rclone\syncDir.ahk " which))
     closeExplorer()                                          => (ProcessClose("explorer.exe"))
     convertFuncs(from, to)                                   => ffmpeg().all_XtoY(, from, to)
 

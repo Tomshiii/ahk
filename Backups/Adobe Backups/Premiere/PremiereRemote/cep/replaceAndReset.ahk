@@ -9,7 +9,7 @@ origWorkingDir := A_WorkingDir
 SetWorkingDir(currentDir)
 RunWait("closePremRemote.ahk")
 RunWait("replacePremRemote.ahk false")
-RunWait(ptf.rootDir "\Streamdeck AHK\PremiereRemote\resetNPM.ahk")
-RunWait(ptf.rootDir "\Streamdeck AHK\PremiereRemote\openPremRemote.ahk")
+RunWait(ptf.StreamDeckAHK "\PremiereRemote\resetNPM.ahk")
+RunWait(ptf.StreamDeckAHK "\PremiereRemote\openPremRemote.ahk")
 try CLSID_Objs.writeProp("prem", "__cepFuncMap", false)
 A_WorkingDir := origWorkingDir

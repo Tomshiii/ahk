@@ -1,8 +1,8 @@
 /************************************************************************
  * @description a class to contain functions used to action all active ahk scripts. These functions are designed specifically for my repo and may encounter unexpected issues with other scripts
  * @author tomshi
- * @date 2026/12/01
- * @version 1.1.19
+ * @date 2026/12/25
+ * @version 1.1.20
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -23,7 +23,7 @@
 class reset {
     __New(ignoreCoreFunc := true) {
         ;// here we're adding all ahk files within `..\Streamdeck AHK\` to the ignore list
-        loop files ptf.rootDir "\Streamdeck AHK\*.ahk", "R F" {
+        loop files ptf.StreamDeckAHK "\*.ahk", "R F" {
             if !this.ignoreScript.Has(A_LoopFileName)
                 this.ignoreScript.Set(A_LoopFileName, 1)
         }

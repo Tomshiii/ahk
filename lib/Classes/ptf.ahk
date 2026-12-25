@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A collection of file & directory paths. Stands for Point to File.
  * @author tomshi
- * @date 2026/12/01
- * @version 1.4.0
+ * @date 2026/12/25
+ * @version 1.4.1
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -64,6 +64,7 @@ class ptf {
     static textreplace       := this.SupportFiles "\textreplace"
     static Wiki              := this.Backups "\Wiki"
     static Checklist         := this.lib "\checklist"
+    static StreamdeckAHK     := this.rootDir "\Streamdeck AHK"
 
     ;My Stuff
     static MyDir             := SubStr(this.rootDir, 1, 2)

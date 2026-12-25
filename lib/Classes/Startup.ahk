@@ -2,8 +2,8 @@
  * @description A collection of functions that run on `My Scripts.ahk` Startup
  * @file Startup.ahk
  * @author tomshi
- * @date 2026/12/17
- * @version 1.9.25
+ * @date 2026/12/25
+ * @version 1.9.26
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -612,7 +612,7 @@ class Startup {
         submenuAE := Menu()
         ; submenuAECEP := Menu() ;// ae has no UXP yet anyway
         submenuAE.Add("Replace && Reset", (*) => RunWait(ptf.Backups "\Adobe Backups\After Effects\AERemote\cep\replaceAndReset.ahk"))
-        submenuAE.Add("Open AERemote", (*) => RunWait(ptf.rootDir "\Streamdeck AHK\PremiereRemote\openAERemote.ahk"))
+        submenuAE.Add("Open AERemote", (*) => RunWait(ptf.StreamDeckAHK "\PremiereRemote\openAERemote.ahk"))
         submenuRemote.Add("AERemote", submenuAE)
 
         A_TrayMenu.Insert(startingVal "&", "AERemote/PremRemote", submenuRemote)
