@@ -67,8 +67,8 @@
   "discAutoReply": {
     "title": "Disable Discord Reply Ping",
     "tooltip": {
-      "true": "`discord.button(`'DiscReply.png`')` will disable the @ ping automatically when replying",
-      "false": "`discord.button(`'DiscReply.png`')` will not disable the @ ping when replying"
+      "true": "`discord.button('reply')` will disable the @ ping automatically when replying",
+      "false": "`discord.button('reply')` will not disable the @ ping when replying"
     }
   },
   "show_adobe_vers_startup": {
@@ -89,7 +89,7 @@
     "title": "Use MButton",
     "tooltip": {
       "true": "Thio's script will use MButton",
-      "false": "Thio's script will use F14 (by default, can be changed in settings.ini)"
+      "false": "Thio's script will NOT use MButton and instead use the hotkey listed below"
     }
   },
 

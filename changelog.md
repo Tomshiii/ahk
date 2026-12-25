@@ -1,5 +1,5 @@
 # <> Release 2.22.0 - Basic Localisation Support
-This release brings along some basic localisation support for *most* `AE`/`Premiere` functions. I cannot guarantee that this localisation extends through my entire repo, but some, if not most functions should now work regardless of which language `AE`/`Premiere` is currently using.
+This release brings along some basic localisation support for *most* `AE`/`Premiere` functions by making use of `Localisation Strings` wherever possible (especially for `UIA` calls). I cannot guarantee that this localisation support extends throughout the entirety of my entire repo outside of `AE`/`Premiere`, but most functions should now work regardless of which language `AE`/`Premiere` is currently using.
 ***
 
 ## settingsGUI()
@@ -27,7 +27,7 @@ Give it a try!
 
 ### 📝 `prem {`
 - ✏️ Added `premDict {`
-- ✏️ Added `selectAllClipsAtCursor()`, `existsAndActive()`
+- ✏️ Added `selectAllClipsAtCursor()`, `existsAndActive()`, `setAllTracksTargeted()`
 - ✅ Fixed `getTimeline()` setting the `timelineYValue` a few pixels off
 - ✅ Fixed `__retrieveAudLayerIndex()` for compatibility with Premiere v27.1 after UIA changes
 - ✅ Fixed `deletePreviews()` no longer working
@@ -51,7 +51,7 @@ Give it a try!
 - ✏️ Added `existsAndActive()`, `__checkDialogueClass()`, `__busyWindows()`
 
 ### 📝 `PremiereRemote`
-- ✏️ Added `custom/`; `selectAllClipsAtPlayhead()`, `checkTrackIsTargeted()`, `toggleTrackTargeted()`
+- ✏️ Added `custom/`; `selectAllClipsAtPlayhead()`, `isTrackTargeted()`, `toggleTrackTargeted()`, `setAllTracksTargeted()`
 - ✅ Fixed `trackLocks/toggleTrackLocks()` using incorrect indexes
 - 📋 Various functions now take into consideration locked tracks *(in Premiere v27.1+)*
 - 📋 `matchSelectedClipsToLowestTrack()` now accepts parameter `startMode`

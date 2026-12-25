@@ -3219,7 +3219,7 @@ export async function flattenSelectedClips(): Promise<void> {
  * @returns a bool if exactly one track matched, else a json string e.g. {"aud":{"1":true},"vid":{"1":false}}. null if there is no active sequence or no track matched
  * @version 27.1.0
  */
-export async function checkTrackIsTargeted(tracks: string, audioOrVideo?: string): Promise<boolean | string | null> {
+export async function isTrackTargeted(tracks: string, audioOrVideo?: string): Promise<boolean | string | null> {
     if (!(await helpers.isPremVerAtLeast("27.1.0"))) return "null_version_27.1";
 
     const sequence = await common.getActiveSequence();
@@ -3289,14 +3289,59 @@ export async function toggleTrackTargeted(tracks: string, audioOrVideo?: string)
 
     let success = false;
     try {
+        const states = await Promise.all(found.map((t) => t.isTargeted()));
         project.lockedAccess(() => {
-            const actions = found.map((t) => t.createSetTargetedAction(!t.isTargeted()));
+            const actions = found.map((t, i) => t.createSetTargetedAction(!states[i]));
             success = project.executeTransaction((compoundAction) => {
                 actions.forEach((a) => compoundAction.addAction(a));
             }, "Toggle Track Targeting");
         });
     } catch (err) {
         console.error(`Toggle track targeting failed: ${err}`);
+    }
+
+    return success;
+}
+
+/**
+ * Targets or untargets all tracks in the active sequence in one undoable transaction.
+ * @param targeted - the target state to apply. Defaults to true
+ * @param audioOrVideo - "audio" or "video". If unset, both are set
+ * @returns true if the target state was successfully applied
+ * @version 27.1.0
+ */
+export async function setAllTracksTargeted(targeted = true, audioOrVideo?: string): Promise<boolean | string> {
+    if (!(await helpers.isPremVerAtLeast("27.1.0"))) return "null_version_27.1";
+
+    const project = await ppro.Project.getActiveProject();
+    const sequence = await project?.getActiveSequence();
+    if (!project || !sequence) return false;
+
+    const type = audioOrVideo?.trim().toLowerCase();
+    const pending: Promise<any>[] = [];
+
+    if (!type || type === "audio") {
+        const count = await sequence.getAudioTrackCount();
+        for (let i = 0; i < count; i++) pending.push(sequence.getAudioTrack(i));
+    }
+
+    if (!type || type === "video") {
+        const count = await sequence.getVideoTrackCount();
+        for (let i = 0; i < count; i++) pending.push(sequence.getVideoTrack(i));
+    }
+
+    const tracks = await Promise.all(pending);
+    if (tracks.length === 0) return false;
+
+    let success = false;
+    try {
+        project.lockedAccess(() => {
+            success = project.executeTransaction((compoundAction) => {
+                tracks.forEach((t) => compoundAction.addAction(t.createSetTargetedAction(targeted)));
+            }, targeted ? "Target All Tracks" : "Untarget All Tracks");
+        });
+    } catch (err) {
+        console.error(`Set all tracks targeted failed: ${err}`);
     }
 
     return success;

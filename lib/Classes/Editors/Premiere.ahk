@@ -2,10 +2,10 @@
  * @description A library of useful Premiere functions to speed up common tasks. Most functions within this class use `KSA` values - if these values aren't set correctly you may run into confusing behaviour from Premiere
  * Code is maintained for the version of Premiere listed below
  * Functions are not guaranteed to work correctly on previous versions of Premiere. I make an effort to backport as much as I can, but as I only use one version of premiere I am unlikely to catch little niche issues. Please see the version number below to know which version of Premiere I am currently using for testing.
- * @premVer 27.0
+ * @premVer 27.0.1
  * @author tomshi
- * @date 2026/12/22
- * @version 2.8.7
+ * @date 2026/12/25
+ * @version 2.8.8
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -4524,6 +4524,24 @@ $!WheelDown::
                 continue
             v.Invoke()
         }
+    }
+
+    /**
+     * Allows bulk adjustments for all track targeting
+     * @since (uxp) 27.1
+     * @param {String} [audioOrVideo=unset] "audio" or "video". determines which track to target. If left `unset` will target both.
+     * @param {Boolean} [targeted=true] determines whether to set all enabled or disabled
+     * @returns {null | boolean}
+     */
+    static setAllTracksTargeted(audioOrVideo?, targeted := true) {
+        isVer   := this.isVerAtleast("27.1")
+        hasFunc := this.__checkPremRemoteDir('custom/setAllTracksTargeted')
+        if isVer = null || !isVer || !hasFunc
+            return null
+        targeted := (targeted = true) ? "true" : "false"
+        return ((IsSet(audioOrVideo) && (audioOrVideo = "audio" || audioOrVideo = "video"))
+                            ? this.__remoteUXP('custom/setAllTracksTargeted',, "targeted=" targeted, "audioOrVideo=" audioOrVideo)
+                            : this.__remoteUXP('custom/setAllTracksTargeted',, "targeted=" targeted))
     }
 
     /**

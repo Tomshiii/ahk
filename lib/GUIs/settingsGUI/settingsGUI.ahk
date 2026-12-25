@@ -1,7 +1,7 @@
 /************************************************************************
  * @author tomshi
- * @date 2026/12/19
- * @version 3.0.2
+ * @date 2026/12/25
+ * @version 3.0.3
  ***********************************************************************/
 ; { \\ #Includes
 #Include '%A_Appdata%\tomshi\lib'
@@ -502,7 +502,7 @@ settingsGUI()
         g.Use()
 
         heading("Files")
-        g.AddRow("vrow_" cacheIniName " Icon=E838", "Cache Dir", "Select the folder " adobeFullName " uses for its cache")
+        g.AddRow("vrow_" cacheIniName " Icon=E838", "Cache Dir", "Select the folder " adobeFullName " uses for its cache. (for ``startup.adobeTemp()``)")
         cache := g.AddEdit("v" cacheIniName " ReadOnly w300", UserSettings.%cacheIniName%)
         g.AddButton("x+8", "Select").OnEvent("Click", cacheSelect)
         g.Use()
