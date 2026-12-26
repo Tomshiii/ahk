@@ -1,15 +1,16 @@
 /************************************************************************
  * @description A library of useful Photoshop functions to speed up common tasks
  * Last tested in the version of Photoshop listed below
- * @psVer 27.1
+ * @psVer 28.1
  * @author tomshi
- * @date 2026/12/22
- * @version 1.3.19
+ * @date 2026/12/26
+ * @version 1.4.0
  ***********************************************************************/
 
 ; { \\ #Includes
 #Include "%A_Appdata%\tomshi\lib"
 #Include KSA\Keyboard Shortcut Adjustments.ahk
+#Include Classes\Editors\AdobeDict.ahk
 #Include Classes\block.ahk
 #Include Classes\coord.ahk
 #Include Classes\ptf.ahk
@@ -158,11 +159,12 @@ class PS {
      */
     static Type(filetype)
     {
-        title := "Save a Copy" A_Space "ahk_class #32770 ahk_exe Photoshop.exe"
+        locale_SaveTitle := psDict.loc('$$$/Menu/File/SaveAsCopy', "Save a Copy")
+        title := locale_SaveTitle A_Space "ahk_class #32770 ahk_exe Photoshop.exe"
         if !WinExist(title)
             return false
         AdobeEl := UIA.ElementFromHandle(title,, false)
-        fileComboBox := {Name: "Save as type:", Type:50003, AutomationId: "FileTypeControlHost", ClassName: "AppControlHost"}
+        fileComboBox := {Type:50003, AutomationId: "FileTypeControlHost", ClassName: "AppControlHost"}
         try {
             switch filetype, false {
                 case "png": __doSwap(AdobeEl, "PNG (*.PNG;*.PNG)")
@@ -197,15 +199,79 @@ class PS {
             return false
         }
 
-        __doSwap(el, value) {
+        __doSwap(el, v) {
+            exts := SubStr(v, InStr(v, "(*."))   ; "(*.PNG;*.PNG)"
+            dcs  := RegExMatch(v, "DCS \d\.0", &m) ? m[0] : ""
+            wanted(name) => InStr(name, exts) && (dcs ? InStr(name, dcs) : !InStr(name, "DCS"))
+
             cBox := el.FindElement(fileComboBox)
-            if cBox.value = value {
-                notifyExt.showIfNotExist("psSameFileType",, 'Filetype already selected.', 'C:\Windows\System32\imageres.dll|icon94', 'Windows Balloon',, 'theme=Dark maxW=400')
+            if wanted(cBox.Value)
                 return
+            cBox.Expand()
+            el.WaitElement({Type: 50007, Name: "(*.", matchmode: "Substring"}, 1500)
+            for item in el.FindElements({Type: 50007}) {
+                if wanted(item.Name) {
+                    item.Select()
+                    el.WaitElement({AutomationId: "1001", Type: 50004}, 1000).SetFocus()
+                    return
+                }
             }
-            el.WaitElement(fileComboBox, 1500).Expand()
-            el.WaitElement({Type: 50007, Name: value}, 1500).Select()
-            el.WaitElement({Name:"File name:", Type:50004}, 1000).SetFocus()
+            throw TargetError("Filetype not found", -1, v)   ; caught by your existing try
         }
+    }
+}
+
+/**
+ * Localised Photoshop strings, resolved by Photoshop itself through ExtendScript's `localize()`.
+ * Photoshop must already be running; otherwise the `default` is returned.
+ *
+ * psDict.loc("$$$/Menu/File/SaveAsCopy", "Save a Copy...")
+ */
+class psDict extends AdobeDict {
+    static __app := "ps"
+    static __pid := 0
+    static __strings := Map()
+
+    /**
+     * @param {String} key      ZString key, leading "$$$/" optional
+     * @param {String} default  the English text. Also returned if Photoshop has no translation
+     * @param {Boolean} stripAccel remove menu accelerator markers
+     * @returns {String}
+     */
+    static loc(key, default := "", stripAccel := false) {
+        key := "$$$/" LTrim(RegExReplace(key, "^\$\$\$"), "/")
+        val := default
+
+        if pid := WinExist(Editors.Photoshop.winTitle) ? WinGetPID() : 0 {
+            if pid != this.__pid            ; Photoshop restarted, the language may have changed
+                this.__pid := pid, this.__strings := Map(), this.__strings.CaseSense := true
+
+            if this.__strings.Has(key)
+                val := this.__strings[key]
+            else {
+                try {
+                    /**
+                        the below may require replacement one day if ps extendscript is ever removed. a UXP version would require a ps plugin then something like;
+                        ```
+                            const { core } = require("photoshop");
+                            core.translateUIString("$$$/Menu/File/SaveAsCopy");
+                        ```
+                     */
+                    app := ComObject("Photoshop.Application")
+                    val := app.DoJavaScript("localize('" this.__escape(key "=" default) "')")
+                    this.__strings[key] := val
+                } catch as e
+                    errorLog(e, key)
+            }
+        }
+        return stripAccel ? this.__stripAccel(val) : val
+    }
+
+    /** escape text for a single quoted JavaScript string */
+    static __escape(s) {
+        s := StrReplace(s, "\", "\\")
+        s := StrReplace(s, "'", "\'")
+        s := StrReplace(s, "`r", "\r")
+        return StrReplace(s, "`n", "\n")
     }
 }

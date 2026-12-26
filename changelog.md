@@ -1,6 +1,6 @@
 # <> Release 2.22.0 - Basic Localisation Support
-This release brings along some basic localisation support for *most* `AE`/`Premiere` functions by making use of `Localisation Strings` wherever possible (especially for `UIA` calls). I cannot guarantee that this localisation support extends throughout the entirety of my entire repo outside of `AE`/`Premiere`, but most functions should now work regardless of which language `AE`/`Premiere` is currently using.
-***
+This release brings along some basic localisation support for *most* `AE`/`Premiere`/`Photoshop` functions by making use of `Localisation Strings` wherever possible (especially for `UIA` calls). I cannot guarantee that this localisation support extends throughout the entirety of my entire repo outside of `AE`/`Premiere`/`Photoshop`, but most functions should now work regardless of which language `AE`/`Premiere`/`Photoshop` is currently using.
+
 
 ## settingsGUI()
 This release contains a brand new `settingsGUI()` that takes advantage of [`AxAHK`](<https://github.com/owhs/AxAHK>) to make a sleek modern looking GUI.  
@@ -9,7 +9,7 @@ Give it a try!
 
 ## Functions
 - ✏️ Added `AdobeDict {`, `PluginDict {`
-    - Added `premDict {`/`aeDict {` that both feed into `AdobeDict {`
+    - Added `premDict {`/`aeDict {`/`psDict` that all feed into `AdobeDict {`
     - Added `premPluginDict_Universe {` that feeds into `premDict {`
 - ✏️ Added `explorer {`; `toggleView()`, `cycleView()`, `goUp()`
 - ✏️ Added `getSelectedText()`, `isLocked()`

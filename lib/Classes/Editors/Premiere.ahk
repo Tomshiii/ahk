@@ -4758,9 +4758,6 @@ $!WheelDown::
      *
      * ### Note
      * > Due to technical limitations, this function will currently only properly index filenames (& import after rendering) for certain `h264`/`h264`/`mov` files.
-     *
-     * ### Note
-     * > Due to issues with Premiere, this function may just inadvertently fail to import files and cause the UI to no longer be able to import anything or save. Thanks prem
      * @param {String} [outputPath] the output folder. (this is AFTER the root folder, ie. if my project file is in `W:\work\airbnb\_project files` and I pass `timeline renders`, the file will be rendered to `W:\work\airbnb\timeline renders\`)
      * @param {String} [presetName] the name of a preset file contained within `..\Backups\Adobe Backups\Media Encoder\Presets`. A custom path cannot be given, it must be within that folder
      * @param {Boolean} [addToProj=true] whether you wish for the resulting file to be imported into the current project after rendering
