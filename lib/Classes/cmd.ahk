@@ -2,8 +2,8 @@
  * @description a class to contain often used cmd functions
  * @file cmd.ahk
  * @author tomshi
- * @date 2026/12/22
- * @version 1.3.6
+ * @date 2026/12/26
+ * @version 1.3.7
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -16,6 +16,16 @@
 ; }
 
 class cmd {
+    /**
+     * An optional hook that gets first refusal on every hidden `cmd.result()` call.
+     * A program that keeps its own long running command lines (like `mult-dl.ahk`) can set this so the commands go to those instead of starting a new process each time.
+     *
+     * It is called as `router(command, returnObj, workingDir, timeout)` and returns either `""` (not interested, `result()` carries on as normal) or `{value: ...}`, where `value` is what `result()` should return.
+     * Nothing is changed for any script that doesn't set it.
+     * @type {Func}
+     */
+    static router := ""
+
     /**
      * A wrapper function to quickly send custom commands to the command line
      * @param {Boolean} [admin=false] is whether you want the commandline to be run elevated
@@ -104,6 +114,11 @@ class cmd {
             ;// throw
             errorLog(PropertyError("Incorrect value type in Parameter #1", -1),,, 1)
             return
+        }
+        if hide && IsObject(cmd.router) {
+            routed := cmd.router.Call(command, returnObj, workingDir, timeout)
+            if IsObject(routed)
+                return routed.value
         }
         if !hide {
             if (workingDir != "")

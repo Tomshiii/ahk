@@ -1,11 +1,25 @@
 # <> Release 2.22.0 - Basic Localisation Support
 This release brings along some basic localisation support for *most* `AE`/`Premiere`/`Photoshop` functions by making use of `Localisation Strings` wherever possible (especially for `UIA` calls). I cannot guarantee that this localisation support extends throughout the entirety of my entire repo outside of `AE`/`Premiere`/`Photoshop`, but most functions should now work regardless of which language `AE`/`Premiere`/`Photoshop` is currently using.
 
+## AxAHK
+This release contains two updated GUIs using the [`AxAHK`](<https://github.com/owhs/AxAHK>) library to offer a more sleek, modern appearance, as well as bringing newer more advanced features.
 
-## settingsGUI()
-This release contains a brand new `settingsGUI()` that takes advantage of [`AxAHK`](<https://github.com/owhs/AxAHK>) to make a sleek modern looking GUI.  
-Give it a try!
-<img width="467" height="357" alt="image" src="https://github.com/user-attachments/assets/02b872c5-deca-40dd-b4a5-4cae41891dfc" />
+### 📍 settingsGUI()
+A completely overhauled settings menu allows the user to more easily update the countless options contained within my repo. Tooltips will automatically update as the user adjusts the various settings ensuring that the options are clearer than ever.
+Give it a try!  
+
+<img src="https://github.com/user-attachments/assets/3427683c-f3cf-4c41-bee0-955cf681e2de" width="500"/>
+<img src="https://github.com/user-attachments/assets/93bedd03-6921-4a19-923d-d0a06557232f" width="500"/>
+
+### 📍 mult-dl
+My yt-dlp downloader script has been completely reimagined to offer a more streamlined user experience.  
+- The `exe` file will now install the script as if it was a native windows app
+- `yt-dlp`/`deno`/`ffmpeg` will now all be downloaded and installed automatically and contained within the programs installation directory. This means the user no longer needs to install `chocolatey` and maintain their own versions of these utilities
+- There is now a `console` tab that will allow the user to check what exactly the program is doing at any given time and allow them to see any errors that may occur
+
+<img src="https://github.com/user-attachments/assets/f0ae1360-d7a1-4da0-b181-2a399985f3f1" width="360"/>
+<img src="https://github.com/user-attachments/assets/15dfc571-76ee-4baf-af3e-2151e06e276c" width="360"/>
+<img src="https://github.com/user-attachments/assets/eb82949c-68ee-47b9-86fb-b685660cb783" width="360"/>
 
 ## Functions
 - ✏️ Added `AdobeDict {`, `PluginDict {`
