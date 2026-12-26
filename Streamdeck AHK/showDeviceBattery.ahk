@@ -3,6 +3,7 @@
 #Include Classes\ptf.ahk
 #Include Classes\winGet.ahk
 #Include Classes\bluetooth.ahk
+#Include Classes\USB.ahk
 #Include Classes\constants.ahk
 ;}
 
@@ -11,8 +12,8 @@
 notifyTag := 'm&k_Battery'
 mD := ptf.hotkeysDir "\Mouse Stuff"
 m := FileExist(md "\getE9ProBatteryPercent.ahk") ? RunWait(md "\getE9ProBatteryPercent.ahk",, "Hide") : CONST.ErrorCode.GENERIC_FAIL
-k := BT.getBattery('Keychron K0 Max')
-text := "🖱️" A_Space (m = CONST.ErrorCode.GENERIC_FAIL ? "--" : m) "%`n⌨️" A_Space (k=null ? "--" : k) "%"
+k := usb.isConnected("VID_3434&PID_0A0") ? "USB" : BT.getDeviceTable('Keychron K0 Max')[BT.propKeys["connected"]] = "True" ? BT.getBattery('Keychron K0 Max') : "--"
+text := "🖱️" A_Space (m = CONST.ErrorCode.GENERIC_FAIL ? "--" : m) "%`n⌨️" A_Space (k=null ? "--" : k = "USB" ? k : k "%")
 
 if !Notify.Exist(notifyTag) && !(m = CONST.ErrorCode.GENERIC_FAIL && k = null) {
 	perc := (m != CONST.ErrorCode.GENERIC_FAIL && m > 20) || (k != null && k > 20) ? true : false

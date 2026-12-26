@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A collection of functions to interact with, and retrieve information from, bluetooth devices.
  * @author tomshi
- * @date 2026/12/24
- * @version 1.0.0
+ * @date 2026/12/26
+ * @version 1.0.1
  ***********************************************************************/
 ; { \\ #Includes
 #Include '%A_Appdata%\tomshi\lib'
@@ -112,10 +112,10 @@ class BT {
     }
 
     /**
-     * Retrieves the entire property table for a given bluetooth device and returns it as a map
-     * @param {String} deviceName The name (or part of the name) of the bluetooth device. The match is a wildcard match on `FriendlyName`, so `"WH-1000"` will match `"WH-1000XM4"`. To find the exact names, run `Get-PnpDevice -Class Bluetooth | Select FriendlyName` in PowerShell.
+     * Retrieves the properties of one Bluetooth device, including those of its child nodes
+     * @param {String} deviceName Name (or part of it). The first matching device is used.
      * @param {Integer} [timeout=15000] time in `ms` to wait for PowerShell
-     * @returns {Map | null}
+     * @returns {Map | null} property name => value. Missing properties give "".
      */
     static getDeviceTable(deviceName, timeout := 15000) {
         if Trim(deviceName) = ""
@@ -124,12 +124,20 @@ class BT {
         script := "
         (
         $ProgressPreference = 'SilentlyContinue'
-        Get-PnpDevice -PresentOnly |
-        Where-Object { $_.InstanceId -like 'BTH*' -and $_.FriendlyName -like '*{NAME}*' } |
+        $all = Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -like 'BTH*' }
+        $dev = $all |
+        Where-Object { $_.FriendlyName -like '*{NAME}*' -and $_.InstanceId -match '^BTH(LE)?\\DEV_' } |
+        Select-Object -First 1
+        if (-not $dev) { exit 0 }
+
+        $addr = $dev.InstanceId.Split('\')[1].Substring(4)
+        $children = $all | Where-Object { $_.InstanceId -like "*$addr*" -and $_.InstanceId -ne $dev.InstanceId }
+
+        @($dev) + @($children) |
         Get-PnpDeviceProperty |
         ForEach-Object {
             $data = @($_.Data) -join ', ' -replace '\s+', ' '
-            $_.InstanceId, $_.KeyName, $data -join [char]9
+            $_.KeyName, $data -join [char]9
         }
         )"
 
@@ -144,16 +152,16 @@ class BT {
         if r.ExitCode != 0
             return null ;throw Error("PowerShell failed with exit code " r.ExitCode, -1, r.StdErr)
 
-        devices := Map()
+        props := Map()
+        props.CaseSense := "Off"
+        props.Default := ""
         Loop Parse r.StdOut, "`n", "`r" {
             parts := StrSplit(A_LoopField, "`t")
-            if parts.Length != 3
+            if parts.Length != 2 || parts[2] = ""
                 continue
-            id := parts[1], key := parts[2], value := parts[3]
-            if !devices.Has(id)
-                devices[id] := Map()
-            devices[id][key] := value
+            if !props.Has(parts[1])    ; the main device node comes first, so it wins
+                props[parts[1]] := parts[2]
         }
-        return devices
+        return props
     }
 }

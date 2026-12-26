@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A collection of functions to interact with, and retrieve information from, USB devices.
  * @author tomshi
- * @date 2026/11/30
- * @version 1.0.0
+ * @date 2026/12/26
+ * @version 1.1.0
  ***********************************************************************/
 
 class USB {
@@ -11,7 +11,7 @@ class USB {
      * @param {String} vidPid the VID/PID value of the desired device. e.g. "VID_046D&PID_C52B"
      * @returns {Boolean}
      */
-    static isUSBConnected(vidPid) {
+    static isConnected(vidPid) {
         wmi := ComObjGet("winmgmts:\\.\root\cimv2")
         for dev in wmi.ExecQuery("SELECT * FROM Win32_PnPEntity WHERE DeviceID LIKE '%" vidPid "%' AND Status = 'OK'")
             return true

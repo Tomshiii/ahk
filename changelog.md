@@ -18,18 +18,19 @@ Give it a try!
 - ✏️ Added `BT {`
     - Added `getBattery()`, `getDeviceTable()`
     - Moved `WinGet.isBluetoothConnected()` => `BT.isConnected()`
-- ✅ Fixed `premUIA_Values {` failing to determine the `Project` window in Premiere v27.1
+- ✅ Fixed `premUIA_Values {` failing to determine the `Project` window (*in Premiere 27.1+*)
 - ✅ Fixed `switchTo.windowSpy()` not refocusing `Window Spy` if already open
 - ✅ Fixed `startup().monitorAlert()` failing to add new monitors
 - 📋 `ffmpeg().all_XtoY()` now shows `Notify` progress bars
 - 📋 `clip.search()` now accepts parameter `searchString`
 - 📋 `cmd.result()` now accepts parameter `timeout`
+- 📋 Changed `USB.isUSBConnected()` => `USB.isConnected()`
 
 ### 📝 `prem {`
 - ✏️ Added `premDict {`
 - ✏️ Added `selectAllClipsAtCursor()`, `existsAndActive()`, `setAllTracksTargeted()`
 - ✅ Fixed `getTimeline()` setting the `timelineYValue` a few pixels off
-- ✅ Fixed `__retrieveAudLayerIndex()` for compatibility with Premiere v27.1 after UIA changes
+- ✅ Fixed `__retrieveAudLayerIndex()` compatibility with Premiere v27.1 after UIA changes
 - ✅ Fixed `deletePreviews()` no longer working
 - ✅ Fixed `setRnderRplcCheckBoxes()` potentially failing to find the checkboxes
 - ✅ Fixed incorrect function naming causing `__ensureChecked()` to potentially hang and eventually throw on first boot
@@ -40,7 +41,7 @@ Give it a try!
 
 📍 `__focusTimeline()`
 - ✅ Fixed not using UIA when it was supposed to
-- ✅ Fixed function for compatibility with Premiere v27.1 after UIA changes
+- ✅ Fixed function compatibility with Premiere v27.1 after UIA changes
 
 📍 `renderProjectSelection()`
 - 📋 Now accepts parameter `importAsPngSeq`
@@ -50,15 +51,18 @@ Give it a try!
 - ✏️ Added `aeDict {`
 - ✏️ Added `existsAndActive()`, `__checkDialogueClass()`, `__busyWindows()`
 
+### 📝 `ps {`
+- ✏️ Added `psDict {`
+
 ### 📝 `PremiereRemote`
 - ✏️ Added `custom/`; `selectAllClipsAtPlayhead()`, `isTrackTargeted()`, `toggleTrackTargeted()`, `setAllTracksTargeted()`
 - ✅ Fixed `trackLocks/toggleTrackLocks()` using incorrect indexes
-- 📋 Various functions now take into consideration locked tracks *(in Premiere v27.1+)*
+- 📋 Various functions now take into consideration locked tracks *(in Premiere 27.1+)*
 - 📋 `matchSelectedClipsToLowestTrack()` now accepts parameter `startMode`
 
 📍 `addMatchedAdjustmentLayer()`
 - ✅ Fixed adjustment layers potentially being a frame short in sequences with a framerate other than 29.97
-- 📋 Can now add adjustment layers at the desired path if they don't already exist *(in Premiere v27.1+)*
+- 📋 Can now add adjustment layers at the desired path if they don't already exist *(in Premiere 27.1+)*
 
 ### 📝 `AERemote`
 - ️️✏️ Added `custom/`; `setSelectedKeyInterpolation()`

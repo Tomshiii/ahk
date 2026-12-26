@@ -2,8 +2,8 @@
  * @description A collection of functions that run on `My Scripts.ahk` Startup
  * @file Startup.ahk
  * @author tomshi
- * @date 2026/12/25
- * @version 1.9.26
+ * @date 2026/12/26
+ * @version 1.9.27
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -593,7 +593,7 @@ class Startup {
         }
         A_TrayMenu.Delete("3&")
         startingVal++
-        __addAndIncrement("") ;adds a divider bar
+        ; __addAndIncrement("") ;adds a divider bar
         __addAndIncrement("Settings (GUI)", (*) => settingsGUI())
         startupTray(startingVal)
         startingVal++
@@ -678,6 +678,8 @@ class Startup {
         }
         A_TrayMenu.Insert(startingVal "&", "HotkeylessAHK", submenuHotkeyless)
         startingVal++
+        if FileExist(ptf.StreamDeckAHK "\showDeviceBattery.ahk")
+            __addAndIncrement("Show Device Battery", (*) => (Run(ptf.StreamDeckAHK "\showDeviceBattery.ahk",, "Hide")))
 
         A_TrayMenu.Rename("&Help", "&Help/Documentation")
         ; A_TrayMenu.Delete("&Window Spy")
