@@ -8,7 +8,7 @@
  * Installs itself (to `%LocalAppData%\Programs\mult-dl`) and keeps its own copies of `yt-dlp`, `deno`, `ffmpeg` & `ffprobe` in `bin\`.
  * Each of those has its own command line that is started once and reused, with its own tab in the console.
  ***********************************************************************/
-global currentVer := "2.0.0-b2"
+global currentVer := "2.0.0-b3"
 A_ScriptName := "mult-dl"
 setupTitle := "Setup - mult-dl" ;// title of the install / uninstall windows
 ;@Ahk2Exe-SetMainIcon E:\Github\ahk\Support Files\Icons\myscript.ico
@@ -40,6 +40,16 @@ for a in A_Args {
 if !uninstalling {
     ;// exact titles, on AutoHotkey windows only: by default AutoHotkey matches any window that merely *contains* the text (ie. an Explorer window of the install folder)
     SetTitleMatchMode(3)
+    ;// a downloaded copy named like an installer / patcher asks for the running program to be closed, instead of just bringing it to the front
+    ;// (`A_ScriptName` has been overwritten above, so the file name comes from the full path)
+    SplitPath(A_ScriptFullPath,,,, &fileName)
+    if A_IsCompiled && RTrim(A_ScriptDir, "\") != EnvGet("LOCALAPPDATA") "\Programs\mult-dl"
+        && RegExMatch(fileName, "i)[-_ .](install|installer|setup|patch|patcher|update|updater|upgrade)(?![a-z])") {
+        while WinExist(A_ScriptName " ahk_class AutoHotkeyGUI") {
+            if MsgBox("mult-dl is currently running. Close it, then click Retry to continue.", setupTitle, "RetryCancel Icon!") = "Cancel"
+                ExitApp()
+        }
+    }
     if (win := WinExist(A_ScriptName " ahk_class AutoHotkeyGUI")) || (win := WinExist(setupTitle " ahk_class AutoHotkeyGUI")) {
         WinActivate(win)
         ExitApp()
@@ -162,16 +172,14 @@ class PersistShell {
 
     /**
      * Runs a command line and waits for it to finish. The GUI keeps responding while it waits.
+     * A command line that is already busy declines: waiting here would block the very thread that has to finish first.
      * @param {String} cmdLine the command, exactly as you would type it
      * @param {Func} onLine called with each line of output as it arrives
      * @param {String} display what to show in the log instead of `cmdLine`
      * @returns {Object} `{exitCode, out}`
      */
     Run(cmdLine, onLine := "", display := "") {
-        waited := A_TickCount
-        while this.busy && A_TickCount - waited < 120000
-            Sleep(30)
-        if !this.Start()
+        if this.busy || !this.Start()
             return {exitCode: -1, out: ""}
         this.busy := true
         try
@@ -254,7 +262,7 @@ class PersistShell {
             if pauseOnStart && A_TickCount - t0 > 250 {
                 pauseOnStart := false
                 if this.pausedFn.Call()
-                    this.__logCtl("pause", this.Ctl("pause"))
+                    this.Ctl("pause")
             }
             Sleep(30)
         }
@@ -263,7 +271,7 @@ class PersistShell {
     }
 
     /**
-     * acts on everything this command line has started (but not the command line itself). action: `"pause"`, `"resume"` or `"stop"`
+     * acts on everything this command line has started (but not the command line itself), and notes it in the log. action: `"pause"`, `"resume"` or `"stop"`
      * @returns {Array} the names of the processes it acted on
      */
     Ctl(action) {
@@ -290,18 +298,13 @@ class PersistShell {
             }
             DllCall("CloseHandle", "Ptr", h)
         }
+        if done.Length {
+            list := ""
+            for n in done
+                list .= (A_Index = 1 ? "" : ", ") n
+            this.__log("> " (action = "stop" ? "stopped" : action "d") ": " list, "in")
+        }
         return done
-    }
-
-    /** notes a pause / resume / stop in this command line's log */
-    __logCtl(action, names) {
-        if !names.Length
-            return
-        list := ""
-        for n in names
-            list .= (list = "" ? "" : ", ") n
-        static past := Map("pause", "paused", "resume", "resumed", "stop", "stopped")
-        this.__log("> " past[action] ": " list, "in")
     }
 
     Close() {
@@ -419,16 +422,11 @@ class multiDL {
 
         checkClipboard := isURL(A_Clipboard) ? A_Clipboard : ""
         defaulDlFodler := RegRead("HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders", "{374DE290-123F-4565-9164-39C4925E467B}", EnvGet("USERPROFILE") "\Downloads") "\tomshi"
-        dlFolder  := (FileExist(this.requiredFilesDir "\defaultDLLocation")) ? (DirExist(prevFile := FileRead(this.requiredFilesDir "\defaultDLLocation")) ? prevFile : defaulDlFodler) : __createDefault(this.requiredFilesDir "\defaultDLLocation", defaulDlFodler)
-        devBranch := (FileExist(this.requiredFilesDir "\devBranch")) ? FileRead(this.requiredFilesDir "\devBranch") : __createDefault(this.requiredFilesDir "\devBranch", "1")
-        defCookies := (FileExist(this.requiredFilesDir "\useCookies")) ? FileRead(this.requiredFilesDir "\useCookies") : __createDefault(this.requiredFilesDir "\useCookies", "1")
-        __createDefault(filename, defaultReturn) {
-            FileAppend("1", filename)
-            return defaultReturn
-        }
-        this.getFile := dlFolder
+        saved := this.__setting("defaultDLLocation", defaulDlFodler)
+        this.getFile := DirExist(saved) ? saved : defaulDlFodler
+        this.devOn := this.__setting("devBranch", "1") = "1"
+        defCookies := this.__setting("useCookies", "1")
 
-        this.devOn := (devBranch = "1")
         this.logFile := this.requiredFilesDir "\last-download.log"
         ;// off unless the user turned it on (no default file is written, it is saved when the box is toggled)
         this.logOn := FileExist(this.requiredFilesDir "\enableLogging") ? (Trim(FileRead(this.requiredFilesDir "\enableLogging")) = "1") : false
@@ -436,9 +434,9 @@ class multiDL {
         this.__createShells()
         t1 := A_TickCount
         this.__buildWindow(checkClipboard, defCookies)
-        this.__log("startup: window " (A_TickCount - t1) "ms")
-        ;// the command lines start (and the tools are checked / updated) once the window is on screen, so it appears as quickly as possible
-        SetTimer(this.__startupChecks.Bind(this), -50)
+        this.__log("app", "startup: window " (A_TickCount - t1) "ms")
+        ;// the tools are checked / updated once the window is on screen, so it appears as quickly as possible
+        SetTimer(this.__runUpdateCheck.Bind(this, false), -50)
     }
 
     /** earlier versions kept their files in `Documents\tomshi\multDL`, bring them across once. (`Documents\tomshi` itself is left alone) */
@@ -469,7 +467,7 @@ class multiDL {
             sh := PersistShell(spec[2], this.installDir)
             sh.key := spec[1]
             sh.exe := spec[2]
-            sh.logFn    := this.__shellLog.Bind(this, spec[1])
+            sh.logFn    := this.__log.Bind(this, spec[1])
             sh.abortFn  := () => this.stopped
             sh.pausedFn := () => this.paused
             this.sh[spec[1]] := sh
@@ -478,27 +476,18 @@ class multiDL {
         cmd.router := this.__route.Bind(this)
     }
 
-    __shellLog(key, text, kind, toConsole) => this.__log(text, kind, toConsole, key)
-
-    /** the hook behind `cmd.result()`: a yt-dlp / ffmpeg / ffprobe command is run on the matching command line. Anything else is declined */
+    /** the hook behind `cmd.result()`: a yt-dlp / ffmpeg / ffprobe command is run on the matching command line. Anything else (or a busy command line) is declined */
     __route(command, returnObj, workingDir, timeout) {
         if !RegExMatch(command, 'i)^\s*"?(?:[^"\s]*\\)?(yt-dlp|ffmpeg|ffprobe)(?:\.exe)?"?(?:\s|$)', &m)
             return ""
         key := (StrLower(m[1]) = "yt-dlp") ? "ytdlp" : StrLower(m[1])
-        if !this.sh.Has(key)
+        if !this.sh.Has(key) || this.sh[key].busy
             return ""
         if workingDir != ""
             command := 'cd /d "' workingDir '" && ' command
         r := this.sh[key].Run(command)
         text := Trim(r.out, " `t`r`n")
         return {value: returnObj ? {response: text, StdOut: text, StdErr: "", ExitCode: r.exitCode, TimedOut: false} : text}
-    }
-
-    /** the tools are looked after once the window is up */
-    __startupChecks() {
-        for k, sh in this.sh
-            sh.Start()
-        this.__runUpdateCheck(false)
     }
 
     requiredFilesDir := ""
@@ -522,7 +511,6 @@ class multiDL {
     logFile := ""
     listURL := unset
     tc := Map()           ;// the timecode number boxes
-    timecodeValue := ""
 
     items := []           ;// the multi list: {title, url, status}
     downloading := false
@@ -551,33 +539,34 @@ class multiDL {
     ;//! INSTALLING / UNINSTALLING
     ;==================================================================================================================================
 
-    /** the sound Windows plays when a program asks to be installed (follows the user's sound scheme) */
-    static __setupSound() {
-        DllCall("winmm\PlaySoundW", "Str", "WindowsUAC", "Ptr", 0, "UInt", 0x10003)   ; SND_ALIAS | SND_ASYNC | SND_NODEFAULT
-    }
-
-    /** a compiled copy that isn't running from the install folder offers to install itself there */
-    __installWindow() {
-        existing := FileExist(this.installDir "\" this.exeName)
+    /** the window used to install and to uninstall. `action` is called with the window and the tick box */
+    __setupWindow(width, height, text, boxName, boxText, btnOpts, btnText, action) {
         pg := AxGui({
             Title: setupTitle,
-            Width: 500, Height: 260, MinWidth: 400, MinHeight: 150,
+            Width: width, Height: height, MinWidth: 400, MinHeight: 150,
             Css: "#content{margin:0;padding:12px 16px 16px 16px}.ax-line{justify-content:center;text-align:center}.ax-line .check{margin-right:0}",
             Theme: "system",
             Resizable: false, MaximizeBox: false,
             EscapeCloses: true,
             AutoRestart: false
         })
-        pg.AddText('Fill Style="white-space:pre-line;text-align:center;"', "mult-dl " (existing ? "is already installed. This will update it" : "isn't installed yet. This will install it") " in:`n" this.installDir "`n`nIt keeps its own copies of yt-dlp, deno and ffmpeg (downloaded the first time it opens) and keeps them up to date by itself, so nothing else needs to be installed.")
-        deskBox := pg.AddCheckBox("vdesk", "Create a desktop shortcut")
-        installBtn := pg.AddButton("Accent w140", existing ? "Update" : "Install")
+        pg.AddText('Fill Style="white-space:pre-line;text-align:center;"', text)
+        box := pg.AddCheckBox(boxName, boxText)
+        pg.AddButton(btnOpts, btnText).OnEvent("Click", (*) => SetTimer(action.Bind(pg, box), -1))
         pg.AddButton("x+8 w100", "Cancel").OnEvent("Click", (*) => pg.Close(true))
-        installBtn.OnEvent("Click", (*) => SetTimer(this.__doInstall.Bind(this, pg, deskBox), -1))
         pg.Show()
         pg.WaitReady()
         this.__noFocusRing(pg)
         multiDL.__winIcon(pg.Gui.Hwnd)
-        multiDL.__setupSound()
+        ;// the sound Windows plays when a program asks to be installed (follows the user's sound scheme)
+        DllCall("winmm\PlaySoundW", "Str", "WindowsUAC", "Ptr", 0, "UInt", 0x10003)   ; SND_ALIAS | SND_ASYNC | SND_NODEFAULT
+    }
+
+    /** a compiled copy that isn't running from the install folder offers to install itself there */
+    __installWindow() {
+        existing := FileExist(this.installDir "\" this.exeName)
+        this.__setupWindow(500, 260, "mult-dl " (existing ? "is already installed. This will update it" : "isn't installed yet. This will install it") " in:`n" this.installDir "`n`nIt keeps its own copies of yt-dlp, deno and ffmpeg (downloaded the first time it opens) and keeps them up to date by itself, so nothing else needs to be installed."
+            , "vdesk", "Create a desktop shortcut", "Accent w140", existing ? "Update" : "Install", this.__doInstall.Bind(this))
     }
 
     __doInstall(pg, deskBox) {
@@ -621,28 +610,11 @@ class multiDL {
     }
 
     __uninstallWindow() {
-        pg := AxGui({
-            Title: setupTitle,
-            Width: 480, Height: 200, MinWidth: 400, MinHeight: 150,
-            Css: "#content{margin:0;padding:12px 16px 16px 16px}.ax-line{justify-content:center;text-align:center}.ax-line .check{margin-right:0}",
-            Theme: "system",
-            Resizable: false, MaximizeBox: false,
-            EscapeCloses: true,
-            AutoRestart: false
-        })
-        pg.AddText('Fill Style="white-space:pre-line;text-align:center;"', "This removes mult-dl and the copies of yt-dlp, deno and ffmpeg it downloaded.`nYour downloaded videos are not touched.")
-        keepBox := pg.AddCheckBox("vkeep", "Also delete my settings")
-        goBtn := pg.AddButton("Danger w140", "Uninstall")
-        pg.AddButton("x+8 w100", "Cancel").OnEvent("Click", (*) => pg.Close(true))
-        goBtn.OnEvent("Click", (*) => SetTimer(this.__doUninstall.Bind(this, pg, keepBox), -1))
-        pg.Show()
-        pg.WaitReady()
-        this.__noFocusRing(pg)
-        multiDL.__winIcon(pg.Gui.Hwnd)
-        multiDL.__setupSound()
+        this.__setupWindow(480, 200, "This removes mult-dl and the copies of yt-dlp, deno and ffmpeg it downloaded.`nYour downloaded videos are not touched."
+            , "vdel", "Also delete my settings", "Danger w140", "Uninstall", this.__doUninstall.Bind(this))
     }
 
-    __doUninstall(pg, delSettings) {
+    __doUninstall(pg, delBox) {
         ;// look for *another* process of the installed exe (window titles can't be used, this window's contains the program's name)
         for hwnd in WinGetList("ahk_exe " this.installDir "\" this.exeName) {
             if WinGetPID(hwnd) != ProcessExist() {
@@ -655,11 +627,12 @@ class multiDL {
         try RegDeleteKey(multiDL.UNINSTALL_KEY)
         ;// this exe is in the folder being deleted, so it has to wait until it has exited
         dir := this.installDir
-        if delSettings.Value = 1
+        if delBox.Value = 1
             remove := 'rmdir /s /q "' dir '"'
         else ;// everything except `data\`, so a later install finds the settings again
             remove := 'rmdir /s /q "' dir '\bin" & rmdir /s /q "' dir '\tmp" & rmdir /s /q "' dir '\run" & del /q "' dir '\' this.exeName '" "' dir '\update.exe"'
-        Run(A_ComSpec ' /c ping 127.0.0.1 -n 3 >nul & ' remove,, "Hide")
+        ;// run from the temp folder, a folder can't be removed while it is a process's working directory
+        Run(A_ComSpec ' /c ping 127.0.0.1 -n 3 >nul & ' remove, A_Temp, "Hide")
         ExitApp()
     }
 
@@ -687,6 +660,7 @@ class multiDL {
                . "#axTip{white-space:pre-wrap;word-break:break-all;max-width:460px}"
                . "#contabs > .tab:last-child{margin-left:0}"
         })
+        this.noticeFn := () => this.g.El("notice").style.display := "none"
 
         ;// status bar: download path, update controls & version
         g.AddStatusBar([
@@ -875,24 +849,24 @@ class multiDL {
             bar.style.bottom := (above + 12) "px"
             bar.style.display := ""
         }
-        ;// hide it again after 5 seconds (a newer notice restarts the countdown). Notices for work that is still going stay up
-        if this.noticeFn
-            SetTimer(this.noticeFn, 0)
-        if autoHide {
-            this.noticeFn := this.__hideNotice.Bind(this)
-            SetTimer(this.noticeFn, -5000)
-        }
+        ;// hide it again after 5 seconds (a newer notice restarts the countdown). Notices for work that is still going stay up (a period of 0 cancels the timer)
+        SetTimer(this.noticeFn, autoHide ? -5000 : 0)
     }
 
-    __hideNotice() {
-        try this.g.El("notice").style.display := "none"
+    /** reads a setting, creating it with `fallback` if it doesn't exist yet */
+    __setting(name, fallback) {
+        file := this.requiredFilesDir "\" name
+        if FileExist(file)
+            return FileRead(file)
+        FileAppend(fallback, file, "UTF-8")
+        return fallback
     }
 
-    /** remembers a setting in the `multDL` folder */
+    /** remembers a setting in the `data` folder */
     __saveSetting(name, value) {
-        if FileExist(this.requiredFilesDir "\" name)
-            FileDelete(this.requiredFilesDir "\" name)
-        FileAppend(value, this.requiredFilesDir "\" name)
+        f := FileOpen(this.requiredFilesDir "\" name, "w", "UTF-8")
+        f.Write(value)
+        f.Close()
     }
 
     /** shows the update state in the status bar */
@@ -961,7 +935,7 @@ class multiDL {
         for ctl in [this.logM, this.logP]
             try ctl.Value := on ? 1 : 0
         if on
-            this.__log("Logging enabled. Output is also written to " this.logFile, "in")
+            this.__log("app", "Logging enabled. Output is also written to " this.logFile, "in")
     }
 
     /** starts a fresh log file for the download that is about to run */
@@ -971,12 +945,12 @@ class multiDL {
     }
 
     /**
+     * @param {String} tool which command line it came from: `ytdlp`, `ffmpeg`, `ffprobe` or `app`
      * @param {String} text the line
      * @param {String} kind `"in"` for a command that is being run, `"out"` for what came back
      * @param {Boolean} toConsole `false` keeps noisy progress lines out of the console tab (they still go to the file)
-     * @param {String} tool which command line it came from: `ytdlp`, `ffmpeg`, `ffprobe` or `app`
      */
-    __log(text, kind := "out", toConsole := true, tool := "app") {
+    __log(tool, text, kind := "out", toConsole := true) {
         if !this.logOn
             return
         try FileAppend("[" tool "] " text "`n", this.logFile, "UTF-8")
@@ -1208,10 +1182,11 @@ class multiDL {
             if ev.srcElement.tagName = "INPUT" || InStr(ev.srcElement.className, "box") || InStr(ev.srcElement.className, "check")
                 return
         }
-        newTitle := Trim(this.g.Prompt("Title (used as the filename)", "Rename", this.items[row].title))
+        item := this.items[row] ;// hold the item itself, rows can move while the prompt is open
+        newTitle := Trim(this.g.Prompt("Title (used as the filename)", "Rename", item.title))
         if newTitle = ""
             return
-        this.items[row].title := newTitle
+        item.title := newTitle
         this.__renderList()
     }
 
@@ -1262,6 +1237,10 @@ class multiDL {
         this.stopped := true
         this.paused := false
         this.__ctl("stop")
+        ;// clear the yellow "paused" look straight away, there may be nothing running that would ever replace it
+        this.__tb(0)
+        loop this.items.Length
+            this.__refreshRow(A_Index)
     }
 
     __changeDlDir(*) {
@@ -1277,29 +1256,28 @@ class multiDL {
 
     __addListURL(*) {
         text := Trim(this.listURL.Value)
-        if text = ""
+        if text = "" || !this.listURL.Enabled ;// disabled = already adding
             return
         yt := ytdlp()
         yt.doAlert := false
-        this.listURL.Enabled := false
-        if InStr(text, ",") {
-            urls := StrSplit(text, ",", " `t")
-            for v in urls {
-                if SubStr(v, 1, 1) = '"' && SubStr(v, -1, 1) = '"'
-                    v := SubStr(v, 2, StrLen(v)-2)
-                if !isURL(v)
-                    continue
-                this.__addRow(v, yt)
+        added := 0
+        try {
+            this.listURL.Enabled := false
+            for v in StrSplit(text, ",", " `t") {
+                v := Trim(v, '"')
+                if isURL(v) {
+                    this.__addRow(v, yt)
+                    added++
+                }
             }
-        } else if isURL(text) {
-            this.__addRow(text, yt)
-        } else {
+        } finally {
             this.listURL.Enabled := true
+        }
+        if !added {
             this.g.Alert("Value is not a valid URL string", A_ScriptName)
             return
         }
         this.__renderList()
-        this.listURL.Enabled := true
         this.listURL.Value := ""
         this.g.Focus("listURL")
     }
@@ -1311,100 +1289,102 @@ class multiDL {
         this.items.Push({title: title != "" ? title : url, url: url, status: this.downloading ? "queued" : "", checked: false})
     }
 
-    __cullDirectory(Path) {
-        return cull := (stringLen := StrLen(Path) > 37) ? SubStr(Path, 1, 3) ".." SubStr(Path, InStr(Path, "\",, -1, -1)) : Path
-    }
+    __cullDirectory(path) => StrLen(path) > 37 ? SubStr(path, 1, 3) ".." SubStr(path, InStr(path, "\",, -1, -1)) : path
 
     ;==================================================================================================================================
     ;//! DOWNLOADING
     ;==================================================================================================================================
 
     __download(vidOrAud, *) {
-        if this.checking || this.setupBusy
+        if this.checking || this.setupBusy || this.downloading
             return
-        this.__lock(true)
-        cookiesMulti   := (this.cookiesM.Value = 1) ? "--cookies-from-browser firefox" : ""
-        cookiesPart    := (this.cookiesP.Value = 1) ? "--cookies-from-browser firefox" : ""
-        dlPlayMulti    := (this.dlPlay.Value = 1)
-        custFilePart   := Trim(this.custFile.Value)
+        if !this.listURL.Enabled {
+            this.__notice("info", "One moment.", "Still fetching titles, try again when they appear.")
+            return
+        }
+        ;// the timecode boxes of row `n` (1 = start, 2 = end) as seconds, and seconds back to `hh:mm:ss`
+        secs(n) => Integer(this.tc["H" n].Value || 0) * 3600 + Integer(this.tc["M" n].Value || 0) * 60 + Integer(this.tc["S" n].Value || 0)
+        stamp(s) => Format("{:02}:{:02}:{:02}", s // 3600, Mod(s // 60, 60), Mod(s, 60))
         yt := ytdlp()
         yt.doAlert := false ;// no "yt-dlp process has completed" popup, the window shows progress and a notice itself
-        switch this.g.Value("tabs") {
-            case 1: ;// multi
-                if this.items.Length = 0 {
-                    yt.doAlert := false
-                    goto break
-                }
-                this.downloading := true
-                this.stopAll := false
-                this.__tb(2)
-                loop this.items.Length
-                    this.items[A_Index].status := "queued"
-                this.__renderList()
-                this.curRow := 1
-                while this.curRow <= this.items.Length {
-                    row := this.curRow
-                    if this.stopAll {
-                        this.__status(row, "stopped")
-                        this.curRow++
-                        continue
-                    }
-                    this.__multiDownload(row, this.items[row].url, this.items[row].title, vidOrAud, cookiesMulti, dlPlayMulti, yt)
-                    if row < this.items.Length && !this.stopAll {
-                        ;// reduce the risk of youtube thinking you're a bot
-                        loop Random(18, 26) * 5 {
-                            if this.stopAll
-                                break
-                            Sleep(200)
+        try {
+            this.__lock(true)
+            this.stopped := false, this.stopAll := false, this.paused := false
+            tab := this.g.Value("tabs")
+            ck := ((tab = 1 ? this.cookiesM : this.cookiesP).Value = 1) ? ["--cookies-from-browser", "firefox"] : []
+            switch tab {
+                case 1: ;// multi
+                    if !this.items.Length
+                        return
+                    this.downloading := true
+                    this.__logStart()
+                    this.__tb(2)
+                    for queued in this.items
+                        queued.status := "queued"
+                    this.__renderList()
+                    this.curRow := 1
+                    while this.curRow <= this.items.Length {
+                        if this.stopAll
+                            this.__status(this.curRow, "stopped")
+                        else {
+                            item := this.items[this.curRow]
+                            this.__multiDownload(item.url, item.title, vidOrAud, ck, this.dlPlay.Value = 1, yt)
+                            ;// reduce the risk of youtube thinking you're a bot. After a stopped download only wait a moment
+                            ticks := this.stopped ? 15 : Random(18, 26) * 5   ; 200ms each
+                            this.stopped := false
+                            while ticks > 0 && !this.stopAll && this.curRow < this.items.Length {
+                                if Mod(ticks, 5) = 0
+                                    this.__status(this.curRow + 1, "starting in " ticks // 5 "s")
+                                Sleep(200)
+                                ticks--
+                            }
                         }
+                        this.curRow++
                     }
-                    this.curRow++
-                }
-                this.curRow := 0
-                ;// remove finished rows, leave failed ones visible
-                this.__syncChecks()
-                loop (n := this.items.Length) {
-                    if this.items[n - A_Index + 1].status = "100"
-                        this.items.RemoveAt(n - A_Index + 1)
-                }
-                this.__renderList(false)
-                this.__tb(this.items.Length > 0 ? 4 : 0, 100)   ; red if any failed, else clear
-                this.paused := false
-                this.downloading := false
-            case 2: ;// part
-                tc := this.tc
-                this.timecodeValue := (Format("{:02}", Integer(tc["H1"].Value || 0)) ":" Format("{:02}", Integer(tc["M1"].Value || 0)) ":" Format("{:02}", Integer(tc["S1"].Value || 0)) "-" Format("{:02}", Integer(tc["H2"].Value || 0)) ":" Format("{:02}", Integer(tc["M2"].Value || 0)) ":" Format("{:02}", Integer(tc["S2"].Value || 0)))
-                if this.timecodeValue == "00:00:00-00:00:00" || this.partURL.Value = "" {
-                    yt.doAlert := false
-                    goto break
-                }
-                if this.__partDuration() <= 0 {
-                    this.g.Alert("The end timecode needs to be after the start timecode", A_ScriptName)
-                    goto break
-                }
-                this.downloading := true
-                this.stopped := false
-                this.paused := false
-                this.partActive := true
-                runBtn := (vidOrAud = "vid") ? this.btnDLpart : this.btnAudPart
-                runBtn.Text := "Downloading..."
-                this.btnPausePart.Text := "Pause"
-                this.btnPausePart.Visible := true
-                this.btnStopPart.Visible := true
-                this.__jobShow(true)
-                this.__jobBar(0, "Preparing...")
-                this.__tb(1)
-                this.__partDownload(vidOrAud, cookiesPart, this.deprioPart.Value = 1, custFilePart, yt)
-                this.partActive := false
-                runBtn.Text := (vidOrAud = "vid") ? "Download Video" : "Download Audio"
-                this.btnPausePart.Visible := false
-                this.btnStopPart.Visible := false
-                this.paused := false
-                this.downloading := false
+                    this.curRow := 0
+                    ;// remove finished rows, leave failed ones visible
+                    this.__syncChecks()
+                    loop (n := this.items.Length) {
+                        if this.items[n - A_Index + 1].status = "100"
+                            this.items.RemoveAt(n - A_Index + 1)
+                    }
+                    this.__renderList(false)
+                    anyFailed := false
+                    for it in this.items {
+                        if it.status = "failed"
+                            anyFailed := true
+                    }
+                    this.__tb(anyFailed ? 4 : 0, 100)   ; red if any failed, else clear (stopped rows don't count)
+                case 2: ;// part
+                    startSec := secs(1), endSec := secs(2)
+                    if (!startSec && !endSec) || this.partURL.Value = ""
+                        return
+                    if endSec <= startSec {
+                        this.g.Alert("The end timecode needs to be after the start timecode", A_ScriptName)
+                        return
+                    }
+                    this.downloading := true
+                    this.partActive := true
+                    this.__logStart()
+                    runBtn := (vidOrAud = "vid") ? this.btnDLpart : this.btnAudPart
+                    runBtn.Text := "Downloading..."
+                    this.btnPausePart.Text := "Pause"
+                    this.btnPausePart.Visible := true
+                    this.btnStopPart.Visible := true
+                    this.__jobShow(true)
+                    this.__jobBar(0, "Preparing...")
+                    this.__tb(1)
+                    this.__partDownload(vidOrAud, ck, this.deprioPart.Value = 1, Trim(this.custFile.Value), stamp(startSec) "-" stamp(endSec), endSec - startSec, yt)
+            }
+        } finally {
+            this.downloading := false, this.partActive := false, this.curRow := 0
+            this.stopped := false, this.stopAll := false, this.paused := false
+            this.btnDLpart.Text := "Download Video"
+            this.btnAudPart.Text := "Download Audio"
+            this.btnPausePart.Visible := false
+            this.btnStopPart.Visible := false
+            this.__lock(false)
         }
-        break:
-        this.__lock(false)
-        yt := ""
     }
 
     ;==================================================================================================================================
@@ -1501,7 +1481,7 @@ class multiDL {
 
     /** the newest ffmpeg release build as `{series, url}` (ie. series `9.0`), or `""` if it couldn't be found out */
     __ffmpegRemote() {
-        this.__log("> checking GitHub for the newest ffmpeg release", "in", true, "ffmpeg")
+        this.__log("ffmpeg", "> checking GitHub for the newest ffmpeg release", "in")
         try {
             r := cmd.httpGet(multiDL.API_FFMPEG)
             if !r
@@ -1518,7 +1498,7 @@ class multiDL {
                 throw Error("no release build is listed")
             return {series: series, url: url}
         } catch as err {
-            this.__log("ERROR: couldn't check for a newer ffmpeg: " err.Message, "out", true, "ffmpeg")
+            this.__log("ffmpeg", "ERROR: couldn't check for a newer ffmpeg: " err.Message)
         }
         return ""
     }
@@ -1529,76 +1509,80 @@ class multiDL {
      * @param {Boolean} manual `true` when the user asked for the check (also reports when there is nothing to update)
      */
     __runUpdateCheck(manual := false) {
-        if this.checking || this.downloading || this.setupBusy
+        if this.checking || this.downloading || this.setupBusy || !this.listURL.Enabled
             return
-        this.__checking(true)
-        this.__lock(true) ;// a download started now would queue behind this on the same command line, and can never get its turn
-        updated := []
-        failed := false
-        justInstalled := false
+        try {
+            this.__checking(true)
+            this.__lock(true)
+            updated := []
+            failed := false
+            justInstalled := false
 
-        if this.__toolMissing() {
-            this.setupBusy := true
-            ok := this.__installTools()
-            this.setupBusy := false
-            justInstalled := ok
-        }
+            if this.__toolMissing() {
+                this.setupBusy := true
+                ok := this.__installTools()
+                this.setupBusy := false
+                justInstalled := ok
+            }
 
-        if !justInstalled && !this.__toolMissing() {
-            this.g.Status("upd", "Checking yt-dlp...")
-            r := this.sh["ytdlp"].Run("yt-dlp --update-to nightly@latest")
-            if r.exitCode != 0
-                failed := true
-            else if RegExMatch(r.out, "i)updated yt-dlp|updating to")
-                updated.Push("yt-dlp")
+            if !justInstalled && !this.__toolMissing() {
+                this.g.Status("upd", "Checking yt-dlp...")
+                r := this.sh["ytdlp"].Run("yt-dlp --update-to nightly@latest")
+                if r.exitCode != 0
+                    failed := true
+                else if RegExMatch(r.out, "i)updated yt-dlp|updating to")
+                    updated.Push("yt-dlp")
 
-            this.g.Status("upd", "Checking deno...")
-            r := this.sh["app"].Run("deno upgrade")
-            if r.exitCode != 0
-                failed := true
-            else if RegExMatch(r.out, "i)upgraded successfully")
-                updated.Push("deno")
+                this.g.Status("upd", "Checking deno...")
+                r := this.sh["app"].Run("deno upgrade")
+                if r.exitCode != 0
+                    failed := true
+                else if RegExMatch(r.out, "i)upgraded successfully")
+                    updated.Push("deno")
 
-            this.g.Status("upd", "Checking ffmpeg...")
-            this.sh["ffmpeg"].Run("ffmpeg -hide_banner -version")
-            Sleep(300) ;// the web request below blocks, let the status show first
-            release := this.__ffmpegRemote()
-            if !IsObject(release)
-                failed := true
-            else {
-                ;// only a new release (ie. 9.0 -> 9.1 -> 10.0) is downloaded, not the daily rebuilds of the same one
-                have := FileExist(this.requiredFilesDir "\ffmpegStamp") ? Trim(FileRead(this.requiredFilesDir "\ffmpegStamp")) : ""
-                if !RegExMatch(have, "^\d+\.\d+$")
-                    have := ""
-                newer := (have = "") || VerCompare(release.series, have) > 0
-                this.__log("installed release: " (have = "" ? "none" : have) "   newest: " release.series (newer ? "   - updating" : "   - up to date"), "out", true, "ffmpeg")
-                if newer {
-                    this.__notice("info", "Updating.", "Updating ffmpeg to " release.series " - this can take a moment.", false)
-                    this.g.Status("upd", "Updating ffmpeg...")
-                    if this.__installOne("ffmpeg")
-                        updated.Push("ffmpeg")
-                    else
-                        failed := true
+                this.g.Status("upd", "Checking ffmpeg...")
+                this.sh["ffmpeg"].Run("ffmpeg -hide_banner -version")
+                Sleep(300) ;// the web request below blocks, let the status show first
+                release := this.__ffmpegRemote()
+                if !IsObject(release)
+                    failed := true
+                else {
+                    ;// only a new release (ie. 9.0 -> 9.1 -> 10.0) is downloaded, not the daily rebuilds of the same one
+                    have := FileExist(this.requiredFilesDir "\ffmpegStamp") ? Trim(FileRead(this.requiredFilesDir "\ffmpegStamp")) : ""
+                    if !RegExMatch(have, "^\d+\.\d+$")
+                        have := ""
+                    newer := (have = "") || VerCompare(release.series, have) > 0
+                    this.__log("ffmpeg", "installed release: " (have = "" ? "none" : have) "   newest: " release.series (newer ? "   - updating" : "   - up to date"))
+                    if newer {
+                        this.__notice("info", "Updating.", "Updating ffmpeg to " release.series " - this can take a moment.", false)
+                        this.g.Status("upd", "Updating ffmpeg...")
+                        if this.__installOne("ffmpeg")
+                            updated.Push("ffmpeg")
+                        else
+                            failed := true
+                    }
+                }
+                if updated.Length {
+                    names := ""
+                    for n in updated
+                        names .= (names = "" ? "" : ", ") n
+                    this.__notice("success", "Updated.", names " updated.")
+                } else if manual && failed {
+                    this.__notice("warning", "Couldn't check everything.", "Check your connection and try again.")
                 }
             }
-            if updated.Length {
-                names := ""
-                for n in updated
-                    names .= (names = "" ? "" : ", ") n
-                this.__notice("success", "Updated.", names " updated.")
-            } else if manual && failed {
-                this.__notice("warning", "Couldn't check everything.", "Check your connection and try again.")
-            }
-        }
 
-        found := this.__checkExeUpdate()
-        if found {
-            this.__notice("info", "Did you know?", "mult-dl v" this.newVer " is available. Click the update button in the status bar to download it.")
-        } else if manual && !updated.Length && !failed && !justInstalled {
-            this.__notice("success", "You're up to date.", "No updates available.")
+            found := this.__checkExeUpdate()
+            if found {
+                this.__notice("info", "Did you know?", "mult-dl v" this.newVer " is available. Click the update button in the status bar to download it.")
+            } else if manual && !updated.Length && !failed && !justInstalled {
+                this.__notice("success", "You're up to date.", "No updates available.")
+            }
+        } finally {
+            this.setupBusy := false
+            this.__checking(false)
+            this.__lock(false)
         }
-        this.__lock(false)
-        this.__checking(false)
     }
 
     /** looks for a newer mult-dl.exe. Only does something in the compiled exe. Returns whether one was found */
@@ -1628,45 +1612,33 @@ class multiDL {
         return false
     }
 
+    /** only the installed copy ever finds a new version, so this always updates in place */
     __downloadExeUpdate() {
-        if this.newVer = ""
+        if this.newVer = "" || this.downloading || this.checking
             return
-        installed := (RTrim(A_ScriptDir, "\") = this.installDir)
-        if installed
-            dest := this.installDir "\update.exe"
-        else {
-            if !dlLoc := this.g.SelectFolder("Download mult-dl.exe", A_ScriptDir)
+        dest := this.installDir "\update.exe"
+        try {
+            this.__checking(true)
+            this.__lock(true)
+            this.__notice("info", "Downloading.", "Downloading mult-dl v" this.newVer "...", false)
+            if !this.__fetch("https://github.com/Tomshiii/ahk/raw/refs/heads/" this.newBranch "/Streamdeck%20AHK/download/mult-dl_" this.newVer "-installer.exe", dest) {
+                this.__notice("error", "Download failed.", "Could not download the new version. Please try again later.")
                 return
-            dest := dlLoc "\mult-dl_v" this.newVer ".exe"
-        }
-        this.__notice("info", "Downloading.", "Downloading mult-dl v" this.newVer "...", false)
-        if !this.__fetch("https://github.com/Tomshiii/ahk/raw/refs/heads/" this.newBranch "/Streamdeck%20AHK/download/mult-dl.exe", dest) {
-            this.__notice("error", "Download failed.", "Could not download the new version. Please try again later.")
-            return
-        }
-        if installed {
+            }
             ;// the running exe can't replace itself, so a helper swaps it in once this has exited, then starts the new one
             this.__notice("info", "Restarting.", "Installing v" this.newVer "...", false)
             Run(A_ComSpec ' /c ping 127.0.0.1 -n 3 >nul & move /y "' dest '" "' A_ScriptFullPath '" & start "" "' A_ScriptFullPath '"',, "Hide")
             ExitApp()
+        } finally {
+            this.__checking(false)
+            this.__lock(false)
         }
-        this.g.Alert("Download Complete, please run the new file", A_ScriptName)
-        ExitApp()
     }
 
-    /** the length of the selected `Part` section in seconds */
-    __partDuration() {
-        if !RegExMatch(this.timecodeValue, "(\d+):(\d+):(\d+)-(\d+):(\d+):(\d+)", &t)
-            return 0
-        return (t[4] * 3600 + t[5] * 60 + t[6]) - (t[1] * 3600 + t[2] * 60 + t[3])
-    }
-
-    /** removes leftovers from a killed download (only files created since `started`) */
-    __cleanupLeftovers(folder, started) {
-        loop files folder "\*" {
+    /** removes what a stopped download left in the temp folder (only files created since `started`, so older partial downloads can still resume) */
+    __cleanupLeftovers(tmpDir, started) {
+        loop files tmpDir "\*" {
             if A_LoopFileTimeCreated < started
-                continue
-            if !RegExMatch(A_LoopFileName, "i)\.(part|ytdl)$|\.part-Frag\d+|\.temp\.\w+$|\.f(?:\d|hls|dash|http)[\w-]*\.\w+$")
                 continue
             loop 20 {
                 try {
@@ -1677,10 +1649,8 @@ class multiDL {
                     Sleep(100)
             }
         }
+        try DirDelete(tmpDir) ;// only succeeds if it is empty
     }
-
-    /** splits the cookie option ("--cookies-from-browser firefox" or "") into separate arguments */
-    __cookieTokens(cookies) => (cookies = "") ? [] : StrSplit(cookies, " ")
 
     /** the file name yt-dlp printed (the last line that isn't a warning or an error) */
     __lastFilename(out) {
@@ -1693,28 +1663,37 @@ class multiDL {
         return found
     }
 
+    /** a title made safe to use in a yt-dlp output template */
+    __cleanName(name) {
+        name := RegExReplace(name, '[<>:"/\\|?*\x00-\x1F]')
+        return Trim(SubStr(StrReplace(name, "%", "%%"), 1, 150), " .")
+    }
+
+    /** the yt-dlp arguments for a `"vid"`, `"aud"` or `"thumb"` download */
+    __formatArgs(mode, deprio) {
+        switch mode {
+            case "vid": return ["-f", deprio ? "bv*[vcodec~='^(hev|hvc|h265|hevc)']+ba/bv*[vcodec*=avc1]+ba" : "bestvideo+bestaudio/best", "--merge-output-format", "mp4"]
+            case "aud": return ["--extract-audio", "--audio-format", "wav"]
+            default:    return ["--write-thumbnail", "--skip-download"]
+        }
+    }
+
     /** downloads a section of a video / audio with the progress shown in the bar at the bottom of the window */
-    __partDownload(vidOrAud, cookies, deprio, custFile, yt) {
+    __partDownload(vidOrAud, ck, deprio, custFile, section, duration, yt) {
         folder := RTrim(this.getFile, "\")
         if !DirExist(folder)
             DirCreate(folder)
         ;// a bare `W:` means "the current folder on drive W", the root needs `W:\`
         pFolder := (StrLen(folder) = 2 && SubStr(folder, 2, 1) = ":") ? folder "\" : folder
         outName := yt.defaultFilename
-        if custFile != "" {
-            clean := RegExReplace(custFile, '[<>:"/\\|?*\x00-\x1F]')
-            clean := Trim(SubStr(StrReplace(clean, "%", "%%"), 1, 150), " .")
-            if clean != ""
-                outName := clean ".%(ext)s"
-        }
-        duration := this.__partDuration()
+        if (clean := this.__cleanName(custFile)) != ""
+            outName := clean ".%(ext)s"
         url := this.partURL.Value
-        ck := this.__cookieTokens(cookies)
 
         ;// yt-dlp skips a download whose file already exists, which would swallow a second section of the same video.
         ;// so (like `ytdlp.download()` does) find out what the file will be called and add an index if that name is taken
         this.__jobBar(0, "Preparing...")
-        probe := ["--print", "filename", "-o", outName]
+        probe := ["--encoding", "utf-8", "--print", "filename", "-o", outName]
         probe.Push(ck*)
         probe.Push("--no-playlist", url)
         resolved := this.__lastFilename(this.sh["ytdlp"].RunOpts(probe).out)
@@ -1729,19 +1708,16 @@ class multiDL {
             }
         }
 
-        tokens := ["-N", "8", "-o", outName, "--sleep-interval", "3", "--max-sleep-interval", "13", "--download-sections", "*" this.timecodeValue
+        tokens := ["-N", "8", "-o", outName, "--sleep-interval", "3", "--max-sleep-interval", "13", "--download-sections", "*" section
             , "--windows-filenames", "--encoding", "utf-8", "--newline", "--no-quiet", "--progress", "--progress-template", multiDL.PROG
             , "--print", "after_move:FINAL %(filepath)s"]
         tokens.Push(ck*)
-        switch {
-            case vidOrAud = "vid" && !deprio: tokens.Push("-f", "bestvideo+bestaudio/best", "--merge-output-format", "mp4")
-            case vidOrAud = "vid":            tokens.Push("-f", "bv*[vcodec*=hevc]+ba/bv*[vcodec*=avc1]+ba", "--merge-output-format", "mp4")
-            default:                          tokens.Push("--extract-audio", "--audio-format", "wav")
-        }
-        tokens.Push("-P", pFolder, url)
+        tokens.Push(this.__formatArgs(vidOrAud, deprio)*)
+        ;// unfinished files go in our own folder, yt-dlp moves them out once they are complete
+        tmpDir := folder "\.mult-dl-temp"
+        tokens.Push("-P", pFolder, "-P", "temp:" tmpDir, url)
 
         errLines := [], finalPaths := [], phase := "dl", shown := -1
-        this.__logStart()
         started := A_Now
 
         update(pct) {
@@ -1766,9 +1742,10 @@ class multiDL {
         }
 
         exitCode := this.sh["ytdlp"].RunOpts(tokens, onLine).exitCode
+        try DirDelete(tmpDir) ;// only succeeds if it is empty
         if exitCode != 0 && finalPaths.Length = 0 {
             if this.stopped {
-                this.__cleanupLeftovers(folder, started)
+                this.__cleanupLeftovers(tmpDir, started)
                 this.__jobBar(0, "Stopped", "fail")
                 this.__tb(0)
             } else {
@@ -1781,16 +1758,9 @@ class multiDL {
         }
         ;// reencode to h264 if needed (the same check the Multi tab does)
         if vidOrAud = "vid" {
-            for finalPath in finalPaths {
-                if this.stopped
-                    break
-                if !FileExist(finalPath)
-                    continue
-                this.__jobBar(100, "Checking codec...", "conv")
-                codec := Trim(cmd.result(Format('ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 "{1}"', finalPath)), " `t`r`n")
-                if codec != "h264" && codec != "h265"
-                    this.__reencode(finalPath, 0, A_Index, finalPaths.Length, yt)
-            }
+            for finalPath in finalPaths
+                if !this.stopped && FileExist(finalPath)
+                    this.__reencode(finalPath, A_Index, finalPaths.Length, yt)
             if this.stopped {
                 this.__jobBar(0, "Stopped", "fail")
                 this.__tb(0)
@@ -1813,7 +1783,8 @@ class multiDL {
             s.Close()
     }
 
-    __multiDownload(row, url, title, vidOrAud, cookies, playlist, yt) {
+    /** downloads one list item. `this.curRow` is its row, `__resetRow()` can change it while this runs */
+    __multiDownload(url, title, vidOrAud, ck, playlist, yt) {
         folder := RTrim(this.getFile, "\")
         if !DirExist(folder)
             DirCreate(folder)
@@ -1821,38 +1792,23 @@ class multiDL {
 
         ;// use the list title as the filename, unless it's just the URL fallback or this is a playlist
         outName := yt.defaultFilename
-        if !playlist && title != "" && title != url && !isURL(title) {
-            clean := RegExReplace(title, '[<>:"/\\|?*\x00-\x1F]')
-            clean := Trim(SubStr(StrReplace(clean, "%", "%%"), 1, 150), " .")
-            if clean != ""
-                outName := clean ".%(ext)s"
-        }
+        if !playlist && title != url && !isURL(title) && (clean := this.__cleanName(title)) != ""
+            outName := clean ".%(ext)s"
 
         tokens := ["-N", "8", "-o", outName, "--windows-filenames", "--no-overwrites", "--encoding", "utf-8", "--newline", "--no-quiet", "--progress"
             , "--progress-template", multiDL.PROG, "--print", "after_move:FINAL %(filepath)s"]
-        switch {
-            case vidOrAud = "vid" && !this.deprio.Value:
-                tokens.Push("-f", "bestvideo+bestaudio/best", "--merge-output-format", "mp4")
-                expected := 2   ;// video + audio streams
-            case vidOrAud = "vid":
-                tokens.Push("-f", "bv*[vcodec*=hevc]+ba/bv*[vcodec*=avc1]+ba", "--merge-output-format", "mp4")
-                expected := 2
-            case vidOrAud = "aud":
-                tokens.Push("--extract-audio", "--audio-format", "wav")
-                expected := 1
-            case vidOrAud = "thumb":
-                tokens.Push("--write-thumbnail", "--skip-download")
-                expected := 1
-        }
-        tokens.Push(this.__cookieTokens(cookies)*)
+        tokens.Push(this.__formatArgs(vidOrAud, this.deprio.Value)*)
+        expected := (vidOrAud = "vid") ? 2 : 1   ;// video + audio streams
+        tokens.Push(ck*)
         if !playlist
             tokens.Push("--no-playlist")
-        tokens.Push("-P", pFolder, url)
+        ;// unfinished files go in our own folder, yt-dlp moves them out once they are complete
+        tmpDir := folder "\.mult-dl-temp"
+        tokens.Push("-P", pFolder, "-P", "temp:" tmpDir, url)
 
         finalPaths := [], item := 1, total := 1, fmt := "", stream := 1, shown := -1, shownSpd := ""
         errLines := []
-        this.__logStart()
-        this.__status(row, "preparing...")
+        this.__status(this.curRow, "preparing...")
         this.__tb(1)
         this.stopped := false
         started := A_Now
@@ -1873,7 +1829,7 @@ class multiDL {
                 spd := IsNumber(m[5]) ? Format("{:.1f}", Float(m[5]) / 1000000) : ""   ; bytes/s -> MBps
                 if overall != shown || spd != shownSpd {
                     shown := overall, shownSpd := spd
-                    this.__status(row, "D" overall "|" spd)
+                    this.__status(this.curRow, "D" overall "|" spd)
                     this.__tb(2, overall)
                 }
             } else if RegExMatch(line, "^FINAL\s+(.+)$", &m)
@@ -1883,12 +1839,13 @@ class multiDL {
         }
 
         exitCode := this.sh["ytdlp"].RunOpts(tokens, onLine).exitCode
+        try DirDelete(tmpDir) ;// only succeeds if it is empty
         partial := (exitCode != 0 && finalPaths.Length > 0)
         if exitCode != 0 && !partial {
-            this.__tb(4, 100)
+            this.__tb(this.stopped ? 0 : 4, 100)
             if this.stopped
-                this.__cleanupLeftovers(folder, started)
-            this.__status(row, this.stopped ? "stopped" : "failed")
+                this.__cleanupLeftovers(tmpDir, started)
+            this.__status(this.curRow, this.stopped ? "stopped" : "failed")
             if !this.stopped
                 this.g.Notify("Download failed", errLines.Length ? errLines[-1] : "yt-dlp exited with code " exitCode this.__logHint(), "error")
             return false
@@ -1896,73 +1853,72 @@ class multiDL {
 
         ;// reencode to h264 if needed
         if vidOrAud = "vid" {
-            for finalPath in finalPaths {
-                if this.stopped
-                    break
-                if !FileExist(finalPath)
-                    continue
-                this.__status(row, "Checking codec...")
-                codec := Trim(cmd.result(Format('ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 "{1}"', finalPath)), " `t`r`n")
-                if codec != "h264" && codec != "h265"
-                    this.__reencode(finalPath, row, A_Index, finalPaths.Length, yt)
-            }
+            for finalPath in finalPaths
+                if !this.stopped && FileExist(finalPath)
+                    this.__reencode(finalPath, A_Index, finalPaths.Length, yt)
         }
         if this.stopped {
-            this.__status(row, "stopped")
+            this.__status(this.curRow, "stopped")
+            this.__tb(0) ;// late output read after the stop can turn the bar green again
             return false
         }
         this.__tb(2, 100)
-        this.__status(row, "100")
+        this.__status(this.curRow, "100")
         return true
     }
 
-    /** shows re-encode progress on a list row, or on the bottom bar when `row` is 0 (a `Part` download) */
-    __encProgress(row, pct, label) {
-        if row = 0
-            this.__jobBar(pct, label " " pct "%", "conv")
+    /**
+     * reencodes a file to h264 in place, unless its video is already h264 / hevc.
+     * Progress shows on the bottom bar for a `Part` download, otherwise on the current list row
+     */
+    __reencode(path, idx, count, yt) {
+        if this.partActive
+            this.__jobBar(100, "Checking codec...", "conv")
         else
-            this.__status(row, "E" pct "|" label)
-    }
+            this.__status(this.curRow, "Checking codec...")
+        info := cmd.result(Format('ffprobe -v error -select_streams v:0 -show_entries stream=codec_name:format=duration -of default=noprint_wrappers=1 "{1}"', path))
+        codec := RegExMatch(info, "codec_name=(\w+)", &c) ? c[1] : ""
+        if codec = "" || codec = "h264" || codec = "hevc"
+            return
+        duration := RegExMatch(info, "duration=([\d.]+)", &d) ? Float(d[1]) : 0
 
-    /** reencodes a file to h264 in place, driving the blue bar from ffmpeg's -progress output */
-    __reencode(path, row, idx, count, yt) {
         SplitPath(path, &name, &dir)
         temp := dir "\temp_" name
         label := "reencode" (count > 1 ? " " idx "/" count : "")
-
-        durTxt := Trim(cmd.result(Format('ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "{1}"', path)), " `t`r`n")
-        duration := IsNumber(durTxt) ? Float(durTxt) : 0
-
-        this.__encProgress(row, 0, label)
-        this.__tb(2, 0) ;// green: a changing state while the value updates makes the taskbar flicker
         shown := -1
-        onLine(line) {
-            if duration > 0 && RegExMatch(line, "^out_time_us=(\d+)", &m) {
-                pct := Min(99, Floor(Integer(m[1]) / (duration * 1000000) * 100))
-                if pct != shown {
-                    shown := pct
-                    this.__encProgress(row, pct, label)
-                    this.__tb(2, pct)
-                }
-            }
+        show(pct) {
+            if pct = shown
+                return
+            shown := pct
+            if this.partActive
+                this.__jobBar(pct, label " " pct "%", "conv")
+            else
+                this.__status(this.curRow, "E" pct "|" label)
+            this.__tb(2, pct) ;// green: a changing state while the value updates makes the taskbar flicker
         }
+        onLine(line) {
+            if duration > 0 && RegExMatch(line, "^out_time_us=(\d+)", &m)
+                show(Min(99, Floor(Integer(m[1]) / (duration * 1000000) * 100)))
+        }
+        show(0)
 
         enc := (useNVENC() = true) ? yt.defaultGPU : yt.defaultCPU
         ffCmd := Format('ffmpeg -y -nostdin -loglevel error -nostats -progress pipe:1 -i "{1}" {2} -c:a aac -b:a 192k "{3}"', path, enc, temp)
-        exitCode := this.sh["ffmpeg"].Run(ffCmd, onLine).exitCode
-
-        if exitCode = 0 && FileExist(temp)
+        if this.sh["ffmpeg"].Run(ffCmd, onLine).exitCode = 0 && FileExist(temp) {
             FileMove(temp, path, 1)
-        else if FileExist(temp) {
-            loop 20 {
-                try {
-                    FileDelete(temp)
-                    break
-                }
-                catch
-                    Sleep(100)
-            }
+            return
         }
+        loop 20 {
+            try {
+                if FileExist(temp)
+                    FileDelete(temp)
+                break
+            }
+            catch
+                Sleep(100)
+        }
+        if !this.stopped
+            this.g.Notify("Re-encode failed", name " was kept in its original codec" this.__logHint(), "error")
     }
 
     /** taskbar progress. state: 0 none, 1 marquee, 2 green, 4 red, 8 yellow. pct "" keeps the current value. Only talks to the taskbar when something changed, as repeating the same state makes the bar flicker */
@@ -1996,16 +1952,12 @@ class multiDL {
 
     /** pauses / resumes / stops whatever the command lines are running. action: "pause", "resume" or "stop" */
     __ctl(action) {
-        acted := false
-        for k, s in this.sh {
-            names := s.Ctl(action)
-            s.__logCtl(action, names)
-            if names.Length
-                acted := true
-        }
+        acted := 0
+        for k, s in this.sh
+            acted += s.Ctl(action).Length
         ;// ie. waiting between two downloads
         if !acted
-            this.__log("> " action ": nothing is running right now", "in")
+            this.__log("app", "> " action ": nothing is running right now", "in")
     }
 }
 
