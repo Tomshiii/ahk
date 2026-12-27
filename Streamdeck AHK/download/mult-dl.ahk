@@ -2,15 +2,15 @@
  * @description a small gui to quickly download videos in multiple different ways
  * @author tomshi
  * @date 2026/12/18
- *
+ * @ai_disclosure this script is ai assisted. GUI development really isn't my strong suit, or what I enjoy doing - and the intricacies of lower level windows api's/dlls are way outisde my knowledge base. As a result this script has only exponentially improved since getting assistance. Pull requests to unslop are always welcome.
  * Built with `AxAHK` (https://github.com/owhs/axahk).
  *
  * Installs itself (to `%LocalAppData%\Programs\mult-dl`) and keeps its own copies of `yt-dlp`, `deno`, `ffmpeg` & `ffprobe` in `bin\`.
  * Each of those has its own command line that is started once and reused, with its own tab in the console.
  ***********************************************************************/
-global currentVer := "2.0.0-b1"
+global currentVer := "2.0.0-b2"
 A_ScriptName := "mult-dl"
-setupTitle := "Setup - mult-dl" ;// must not start with the program title, or the single instance check below would mistake it for the program
+setupTitle := "Setup - mult-dl" ;// title of the install / uninstall windows
 ;@Ahk2Exe-SetMainIcon E:\Github\ahk\Support Files\Icons\myscript.ico
 ;@Ahk2Exe-SetCompanyName Tomshi
 ;@Ahk2Exe-SetCopyright Copyright (C) 2025
@@ -381,7 +381,8 @@ class PersistShell {
 }
 
 class multiDL {
-    ;// where each tool comes from. yt-dlp is the nightly build, ffmpeg is the BtbN gpl build (it includes nvenc)
+    ;// where each tool comes from. yt-dlp is the nightly build, ffmpeg is BtbN's gpl build of the newest release (it includes nvenc).
+    ;// `URL_FFMPEG` (the development build) is only used to set up if no release build can be found
     static URL_YTDLP  := "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/latest/download/yt-dlp.exe"
     static URL_DENO   := "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip"
     static URL_FFMPEG := "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
@@ -560,8 +561,8 @@ class multiDL {
         existing := FileExist(this.installDir "\" this.exeName)
         pg := AxGui({
             Title: setupTitle,
-            Width: 500, Height: 290, MinWidth: 400, MinHeight: 200,
-            Css: ".ax-line{justify-content:center;text-align:center}.ax-line .check{margin-right:0}",
+            Width: 500, Height: 260, MinWidth: 400, MinHeight: 150,
+            Css: "#content{margin:0;padding:12px 16px 16px 16px}.ax-line{justify-content:center;text-align:center}.ax-line .check{margin-right:0}",
             Theme: "system",
             Resizable: false, MaximizeBox: false,
             EscapeCloses: true,
@@ -622,8 +623,8 @@ class multiDL {
     __uninstallWindow() {
         pg := AxGui({
             Title: setupTitle,
-            Width: 480, Height: 230, MinWidth: 400, MinHeight: 180,
-            Css: ".ax-line{justify-content:center;text-align:center}.ax-line .check{margin-right:0}",
+            Width: 480, Height: 200, MinWidth: 400, MinHeight: 150,
+            Css: "#content{margin:0;padding:12px 16px 16px 16px}.ax-line{justify-content:center;text-align:center}.ax-line .check{margin-right:0}",
             Theme: "system",
             Resizable: false, MaximizeBox: false,
             EscapeCloses: true,
@@ -1454,8 +1455,8 @@ class multiDL {
                     ok := FileExist(this.binDir "\deno.exe") ? true : false
                 }
             case "ffmpeg":
-                stamp := this.__ffmpegRemote()
-                if this.__fetch(multiDL.URL_FFMPEG, tmp "\ffmpeg.zip") {
+                release := this.__ffmpegRemote()
+                if this.__fetch(IsObject(release) ? release.url : multiDL.URL_FFMPEG, tmp "\ffmpeg.zip") {
                     DirCreate(tmp "\ff")
                     ;// only the two programs are needed, not ffplay or the docs
                     this.sh["app"].Run(Format('tar.exe -xf "{1}" -C "{2}" "*/bin/ffmpeg.exe" "*/bin/ffprobe.exe"', tmp "\ffmpeg.zip", tmp "\ff"))
@@ -1467,8 +1468,8 @@ class multiDL {
                         }
                     }
                     if moved = 2 {
-                        if stamp != ""
-                            this.__saveSetting("ffmpegStamp", stamp)
+                        ;// which release is installed (blank for the development build, so the next check moves to a release)
+                        this.__saveSetting("ffmpegStamp", IsObject(release) ? release.series : "")
                         ok := true
                     }
                 }
@@ -1498,9 +1499,9 @@ class multiDL {
         return true
     }
 
-    /** the build date of the newest ffmpeg (what changes when there is a new one), or `""` if it couldn't be found out */
+    /** the newest ffmpeg release build as `{series, url}` (ie. series `9.0`), or `""` if it couldn't be found out */
     __ffmpegRemote() {
-        this.__log("> checking GitHub for the newest ffmpeg build", "in", true, "ffmpeg")
+        this.__log("> checking GitHub for the newest ffmpeg release", "in", true, "ffmpeg")
         try {
             r := cmd.httpGet(multiDL.API_FFMPEG)
             if !r
@@ -1508,11 +1509,14 @@ class multiDL {
             j := JSON.parse(r)
             if !j.Has("assets")
                 throw Error(j.Has("message") ? j["message"] : "unexpected reply from GitHub")
+            series := "", url := ""
             for a in j["assets"] {
-                if a["name"] = "ffmpeg-master-latest-win64-gpl.zip"
-                    return a["updated_at"]
+                if RegExMatch(a["name"], "^ffmpeg-n(\d+\.\d+)-latest-win64-gpl-\d+\.\d+\.zip$", &m) && (series = "" || VerCompare(m[1], series) > 0)
+                    series := m[1], url := a["browser_download_url"]
             }
-            throw Error("the win64 gpl build isn't listed")
+            if series = ""
+                throw Error("no release build is listed")
+            return {series: series, url: url}
         } catch as err {
             this.__log("ERROR: couldn't check for a newer ffmpeg: " err.Message, "out", true, "ffmpeg")
         }
@@ -1558,19 +1562,24 @@ class multiDL {
             this.g.Status("upd", "Checking ffmpeg...")
             this.sh["ffmpeg"].Run("ffmpeg -hide_banner -version")
             Sleep(300) ;// the web request below blocks, let the status show first
-            remote := this.__ffmpegRemote()
-            have := FileExist(this.requiredFilesDir "\ffmpegStamp") ? Trim(FileRead(this.requiredFilesDir "\ffmpegStamp")) : ""
-            if remote != ""
-                this.__log("installed build: " (have = "" ? "unknown" : have) "   newest: " remote (remote = have ? "   - up to date" : "   - updating"), "out", true, "ffmpeg")
-            if remote = ""
+            release := this.__ffmpegRemote()
+            if !IsObject(release)
                 failed := true
-            else if remote != have {
-                this.__notice("info", "Updating.", "Updating ffmpeg - this can take a moment.", false)
-                this.g.Status("upd", "Updating ffmpeg...")
-                if this.__installOne("ffmpeg")
-                    updated.Push("ffmpeg")
-                else
-                    failed := true
+            else {
+                ;// only a new release (ie. 9.0 -> 9.1 -> 10.0) is downloaded, not the daily rebuilds of the same one
+                have := FileExist(this.requiredFilesDir "\ffmpegStamp") ? Trim(FileRead(this.requiredFilesDir "\ffmpegStamp")) : ""
+                if !RegExMatch(have, "^\d+\.\d+$")
+                    have := ""
+                newer := (have = "") || VerCompare(release.series, have) > 0
+                this.__log("installed release: " (have = "" ? "none" : have) "   newest: " release.series (newer ? "   - updating" : "   - up to date"), "out", true, "ffmpeg")
+                if newer {
+                    this.__notice("info", "Updating.", "Updating ffmpeg to " release.series " - this can take a moment.", false)
+                    this.g.Status("upd", "Updating ffmpeg...")
+                    if this.__installOne("ffmpeg")
+                        updated.Push("ffmpeg")
+                    else
+                        failed := true
+                }
             }
             if updated.Length {
                 names := ""
