@@ -17,9 +17,9 @@ My yt-dlp downloader script has been completely reimagined to offer a more strea
 - `yt-dlp`/`deno`/`ffmpeg` will now all be downloaded and installed automatically and contained within the programs installation directory. This means the user no longer needs to install `chocolatey` and maintain their own versions of these utilities
 - There is now a `console` tab that will allow the user to check what exactly the program is doing at any given time and allow them to see any errors that may occur
 
-<img src="https://github.com/user-attachments/assets/f0ae1360-d7a1-4da0-b181-2a399985f3f1" width="360"/>
-<img src="https://github.com/user-attachments/assets/15dfc571-76ee-4baf-af3e-2151e06e276c" width="360"/>
-<img src="https://github.com/user-attachments/assets/eb82949c-68ee-47b9-86fb-b685660cb783" width="360"/>
+<img src="https://github.com/user-attachments/assets/670fbc9a-6189-4a62-b4c8-98a797df04c9" width="360"/>
+<img src="https://github.com/user-attachments/assets/ccf11ae5-dec1-412e-a7a6-812e2511bf01" width="360"/>
+<img src="https://github.com/user-attachments/assets/0d58400b-d917-4d4b-a57b-04cf0988a4c4" width="360"/>
 
 ## Functions
 - ✏️ Added `AdobeDict {`, `PluginDict {`
@@ -41,6 +41,7 @@ My yt-dlp downloader script has been completely reimagined to offer a more strea
 - 📋 Changed `USB.isUSBConnected()` => `USB.isConnected()`
 
 ### 📝 `prem {`
+- ❌ Removed `__getlayerTopBottom()`
 - ✏️ Added `premDict {`
 - ✏️ Added `selectAllClipsAtCursor()`, `existsAndActive()`, `setAllTracksTargeted()`
 - ✅ Fixed `getTimeline()` setting the `timelineYValue` a few pixels off

@@ -1477,8 +1477,8 @@ export async function removeMarkerAtPlayhead(): Promise<void> {
         if (!clipProjItem) continue;
 
         let markerOwner: any = clipProjItem;
-        const isMulticam = clipProjItem.isMulticamClip();
-        const isSeq = clipProjItem.isSequence();
+        const isMulticam = await clipProjItem.isMulticamClip();
+        const isSeq = await clipProjItem.isSequence();
         if (isMulticam || isSeq) {
             const seq = await clipProjItem.getSequence();
             if (seq) markerOwner = seq;
@@ -3413,7 +3413,7 @@ export async function setMyPreferences() {
             continue
         }
 
-        return await ppro.AppPreference.setValue(key, value, ppro.Constants.PropertyType.PERSISTENT)
+        await ppro.AppPreference.setValue(key, value, ppro.Constants.PropertyType.PERSISTENT)
     }
 }
 

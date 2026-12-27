@@ -4,8 +4,8 @@
  * Functions are not guaranteed to work correctly on previous versions of Premiere. I make an effort to backport as much as I can, but as I only use one version of premiere I am unlikely to catch little niche issues. Please see the version number below to know which version of Premiere I am currently using for testing.
  * @premVer 27.0.1
  * @author tomshi
- * @date 2026/12/25
- * @version 2.8.8
+ * @date 2026/12/27
+ * @version 2.8.9
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -389,6 +389,9 @@ class Prem extends AdobeRemoteUXP {
     ;// setShinsIMG
     static _scan := ""
     static _scanTitle := ""
+    static _scanFreshAt := 0    ;// A_TickCount of the last ShinsImageScanClass capture
+    static scanFrameTTL := 150  ;// ms a captured frame stays fresh, so one gesture shares a single capture
+    static __invalidateScan() => this._scanFreshAt := 0
 
     ;// __setRemoteIcon
     static cepIcon := false
@@ -1110,6 +1113,7 @@ class Prem extends AdobeRemoteUXP {
                 errorLog(MethodError("ShinsImageScanClass failed to update. Had not been set.", -1), Format("title: {} || hwnd: {}", title, this._scan.hwnd))
                 return false
             }
+            this._scanFreshAt := A_TickCount
             return true
         }
         hwnd := WinExist(title)
@@ -1123,12 +1127,19 @@ class Prem extends AdobeRemoteUXP {
                 errorLog(MethodError("ShinsImageScanClass failed to update. Was set but different values were present.", -1), Format("title: {} || hwnd: {}", title, this._scan.hwnd))
                 return false
             }
+            this._scanFreshAt := A_TickCount
             return true
         }
-        try this._scan.Update()
-        catch {
-            errorLog(MethodError("ShinsImageScanClass failed to update. Was already set", -1), Format("title: {} || hwnd: {}", title, this._scan.hwnd))
-            return false
+        ;// a captured frame stays fresh for `scanFrameTTL` ms so the multiple pixel reads within one
+        ;// gesture share a single capture. functions needing a guaranteed-fresh frame (gesture entry,
+        ;// after a UI change) call __invalidateScan() first
+        if (A_TickCount - this._scanFreshAt > this.scanFrameTTL) {
+            try this._scan.Update()
+            catch {
+                errorLog(MethodError("ShinsImageScanClass failed to update. Was already set", -1), Format("title: {} || hwnd: {}", title, this._scan.hwnd))
+                return false
+            }
+            this._scanFreshAt := A_TickCount
         }
         return true
     }
@@ -2325,6 +2336,7 @@ class Prem extends AdobeRemoteUXP {
      * @returns {null | boolean} `null` indicates that the timeline coordinates could not be determined.
      */
     static timelineFocusStatus() {
+        this.__invalidateScan() ;// the focus colour must always be read from a freshly captured frame
         if !this.__setTimelineValues()
             return null
         origcoord := A_CoordModePixel, returnCoord() => A_CoordModePixel := origcoord
@@ -3526,63 +3538,6 @@ class Prem extends AdobeRemoteUXP {
         return {video: {total: vidTracksArr.Length, locked: vidTracksArr, notVisible: vidLayersNotVisible}, audio: {total: audTracksArr.Length, locked: audTracksArr, notVisible: audLayersNotVisible}}
     }
 
-    /**
-     * Determines the top/bottom position of the layer the cursor is currently within. Will also optionally determine the position of the middle divider
-     * @param {Object} [coords] an object containing the `x`/`y` value of the current cursor coords
-     * @param {Boolean} [searchMid=true] determine whether to search for the middle divider
-     * @param {VarRef} `topDivX/topDivY/botDivX/botDivY/midDivX/midDivY/midDivBot/midIndex` x/y values of `top`/`bot`/`mid` in that order + the UIA index returned by `__retrieveAudLayerIndex()`
-     * @param {Boolean} [showError=true] determine whether to show the `Notify {` error on failure. May be useful to disable this if systematically trying to determine all layer positions as it will show the error once it runs out of tracks
-     * @returns {Object}
-     * ```
-     * {topX: topDivX ?? false, topY: topDivY ?? false, botX: botDivX ?? false, botY: botDivY ?? false, midX: midDivX ?? false, midY: midDivY ?? false, midBot: midDivBot ?? false, midIndex: midIndex ?? false, error: failed, allLayers: layers ?? false}
-     * ```
-     */
-    static __getlayerTopBottom(coords, searchMid := true, &topDivX?, &topDivY?, &botDivX?, &botDivY?, &midDivX?, &midDivY?, &midDivBot?, &midIndex?, showError?) {
-        doNotify := IsSet(showError) && (showError=true || showError=false) ? showError : true
-
-        midFound := this.__getlayerMid(&mX, &mY, &mBot, &midIndex)
-        layerTop := false, layerBot := false
-        if midFound {
-            vidOrAud := (coords.y < mY) ? "vid" : "aud"
-            layers := this.__getAllLayerPos(mY, vidOrAud)
-            if layers != null && layers != false {
-                for _, layer in layers {
-                    if coords.y >= layer["top"] && coords.y <= layer["bot"] {
-                        layerTop := layer["top"], layerBot := layer["bot"]
-                        break
-                    }
-                }
-
-                ;// not inside any full layer. the cursor may be within a layer that's cut off by the edge of the timeline.
-                ;// only one of its dividers is visible, so return that edge and leave the other as `false`.
-                ;// (layerSizeAdjust() already knows how to handle a result with only one edge)
-                if !layerTop && !layerBot && layers.Count > 0 {
-                    switch vidOrAud {
-                        case "aud":
-                            ;// below the last full audio layer: its bottom divider is the top of the cut off layer
-                            if coords.y > layers[layers.Count]["bot"]
-                                layerTop := layers[layers.Count]["bot"]
-                        case "vid":
-                            ;// above the last full video layer: its top divider is the bottom of the cut off layer
-                            if coords.y < layers[layers.Count]["top"]
-                                layerBot := layers[layers.Count]["top"]
-                    }
-                }
-            }
-        }
-
-        if searchMid = true && midFound
-            midDivX := mX, midDivY := mY, midDivBot := mBot
-        topDivX := botDivX := this.timelineRawX
-        topDivY := layerTop, botDivY := layerBot
-
-        failed := (!midFound || !layerTop || !layerBot)
-        if failed && doNotify = true && !Notify.Exist("premLayerBounds")
-            Notify.Show(, 'Could not determine the layer boundaries. Please try again.', 'C:\Windows\System32\imageres.dll|icon90',,, 'dur=3 show=Fade@250 hide=Fade@250 maxW=400 bdr=0xC72424 tag=premLayerBounds')
-
-        return {topX: topDivX, topY: topDivY, botX: botDivX, botY: botDivY, midX: midDivX ?? false, midY: midDivY ?? false, midBot: midDivBot ?? false, midIndex: midIndex ?? false, error: failed, allLayers: layers ?? false}
-    }
-
     static blockWheel := false
     /**
      * A function designed to allow you to quickly adjust the size of the layer the cursor is within. <kbd>LAlt</kbd> **MUST** be one of the activation hotkeys and is required to be held down for the duration of this function.
@@ -3687,6 +3642,8 @@ $!WheelDown::
                     this.blockWheel := false
                     KeyWait("LAlt", "L")
                 }
+                ;// the user may have resized the layer while holding LAlt, so the re-check needs a fresh frame
+                this.__invalidateScan()
                 checkAgain := this.__getSingleLayerBounds(newTop)
                 if checkAgain && !checkAgain.error
                     MouseMove(origMouseCords.x, (checkAgain.topY+checkAgain.botY)/2)
@@ -4046,7 +4003,7 @@ $!WheelDown::
     }
 
     /**
-     * A fast alternative to `__getlayerTopBottom()` for when only the layer under a given `y` coordinate is needed.
+     * Determines the bounds of only the layer under a given `y` coordinate.
      * Scans up and down a single pixel column for the nearest `layerDivider` colour instead of enumerating every layer.
      * @param {Integer} y the `screen` y coordinate to search outward from (generally the cursor's y)
      * @returns {Object | false | null} returns `false` if the timeline values / ShinsImg couldn't be set, else;
@@ -4143,6 +4100,7 @@ $!WheelDown::
             errorLog(TargetError("Couldn't determine Premiere Title", -1))
             return
         }
+        this.__invalidateScan() ;// gesture entry; force a fresh frame
         if !this.setShinsIMG(getTitle.winTitle)
             return
         if !premUIA := premUIA_Values.initialise() {
@@ -4368,6 +4326,17 @@ $!WheelDown::
         whichTracks := []
         hasMap := Map()
         MouseMove(origMouseCords.x-10, origMouseCords.y, 0)
+        ;// capture one fresh frame after the user's input. the track-colour probes below read that
+        ;// single frame straight from the scan buffer instead of re-capturing per track
+        this.__invalidateScan()
+        if !this.setShinsIMG(getTitle.winTitle) {
+            errorLog(MethodError("ShinsImageScanClass failed to update for track colour probes", -1))
+            checkStuck()
+            this.selectTool(origTool,, true)
+            blocker.Off()
+            this.ignoreKey := false
+            return
+        }
         switch allExcept {
             case "all":
                 if origIgnore = "settings"
@@ -4385,7 +4354,8 @@ $!WheelDown::
                     }
                     if ignore != false && A_Index-offset >= ignore
                         break
-                    layerColour := this.__getPixel(origMouseCords.x, allLayers[Integer(A_Index)]["mid"])
+                    coord.screenToClient(origMouseCords.x, allLayers[Integer(A_Index)]["mid"], this._scan.hwnd, this._scan.WindowScale, &scanX, &scanY)
+                    layerColour := Format("0x{:x}", this._scan.GetPixel(scanX, scanY, true))
                     if this.timelineCols.Has(layerColour)
                         continue
                     whichTracks.Push(A_Index)
@@ -4398,7 +4368,8 @@ $!WheelDown::
                 for k, v in allLayers {
                     if (track != "queue" && A_Index = track+offset) || (offset != 0 && A_Index <= offset)
                         continue
-                    layerColour := this.__getPixel(origMouseCords.x, allLayers[Integer(A_Index)]["mid"])
+                    coord.screenToClient(origMouseCords.x, allLayers[Integer(A_Index)]["mid"], this._scan.hwnd, this._scan.WindowScale, &scanX, &scanY)
+                    layerColour := Format("0x{:x}", this._scan.GetPixel(scanX, scanY, true))
                     if !hasMap.Has(A_Index) || this.timelineCols.Has(layerColour)
                         continue
                     whichTracks.Push(A_Index)
@@ -4421,7 +4392,8 @@ $!WheelDown::
                             notifyExt.showIfNotExist("premIgnoreOffset", 'prem.toggleEnabled()', 'Selected Track is greater than set ``Ignore value``',, 'Windows Feed Discovered',, 'theme=Dark dur=5 bdr=Red maxW=400')
                         break
                     }
-                    layerColour := this.__getPixel(origMouseCords.x, allLayers[Integer(A_Index)]["mid"])
+                    coord.screenToClient(origMouseCords.x, allLayers[Integer(A_Index)]["mid"], this._scan.hwnd, this._scan.WindowScale, &scanX, &scanY)
+                    layerColour := Format("0x{:x}", this._scan.GetPixel(scanX, scanY, true))
                     if this.timelineCols.Has(layerColour)
                         continue
                     whichTracks.Push(A_Index)
@@ -4575,6 +4547,7 @@ $!WheelDown::
         if this.__checkCoords(origMouseCords) != true
             return
 
+        this.__invalidateScan() ;// gesture entry; force a fresh frame
         layerObj := this.__getSingleLayerBounds(origMouseCords.y)
         if !layerObj || (!layerObj.topY && !layerObj.botY)
             return
