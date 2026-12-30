@@ -1,10 +1,10 @@
 /************************************************************************
  * @description This script is the file that gets turned into the release.exe that is sent out as a release
  * @author tomshi
- * @date 2026/11/20
- * @version 1.2.4
+ * @date 2026/12/30
+ * @version 1.2.5
  ***********************************************************************/
-#Requires AutoHotkey v2
+#Requires AutoHotkey v2.0
 ;// anything labelled as "yes.value" gets replaced during `generateUpdate.ahk`
 ;// setting up
 SetWorkingDir(A_ScriptDir) ;! A_ScriptDir in this case is the users install location
@@ -213,20 +213,23 @@ class installGUI extends Gui {
             destFolder.CopyHere(zipFolder.Items(), 4|16)
 
             ;// copyHere is async - wait for extraction to complete
+            complete := false
             loop 60 {
                 sleep 500
-                if psh.Namespace(unzippedPath).Items().Count >= zipFolder.Items().Count
+                if psh.Namespace(unzippedPath).Items().Count >= zipFolder.Items().Count {
+                    complete := true
                     break
+                }
             }
 
-            return true
+            return complete
         }
 
         __patchInstall() {
             try RunWait(this.prevInstallLoc "\Support Files\closeAll.ahk 1 " A_ScriptName)
             if !DirExist(A_Temp "\tomshi\yes.value") {
                 this.__exit()
-                throw TargetError
+                throw TargetError("Patch files not extracted to temp: " A_Temp "\tomshi\yes.value", -1)
             }
             patchDir := A_Temp "\tomshi\yes.value"
             this.__addLogEntry("unzipping release contents - this may take a while")
@@ -244,7 +247,8 @@ class installGUI extends Gui {
                 throw TargetError("Node is not installed and installer cannot be found. Try the full installer.")
             }
             if !this.nodeInstalled() && FileExist(patchDir "\yes.value\nodejs.msi") {
-                this.__installNode(patchDir "\yes.value\nodejs.msi")
+                if !this.__installNode(patchDir "\yes.value\nodejs.msi")
+                    throw Error("Installing NodeJS failed. Please try the installation again.", -1)
             }
             this.__setProgress(50)
             if FileExist(patchDir "\yes.value\nodejs.msi")
@@ -405,7 +409,8 @@ class installGUI extends Gui {
             this.__baselineSettings()
             this.__setProgress(60)
             if !this.nodeInstalled() {
-                this.__installNode(this.InstallDir "\nodejs.msi")
+                if !this.__installNode(this.InstallDir "\nodejs.msi")
+                    throw Error("Installing NodeJS failed. Please try the installation again.", -1)
             }
             this.__setProgress(70)
             this.__deleteInstallFiles()
@@ -517,8 +522,13 @@ class installGUI extends Gui {
 
         __installNode(path) {
             this.__addLogEntry("installing nodejs")
-            RunWait('*RunAs msiexec.exe /i "' . path . '" /qn /norestart',, "Hide")
+            nodeExitCode := RunWait('*RunAs msiexec.exe /i "' . path . '" /qn /norestart',, "Hide")
             sleep 100
+            if nodeExitCode != 0 {
+                this.__addLogEntry("NodeJS installation FAILED.")
+                return false
+            }
+            return true
         }
 
         __runCoreFunc() {

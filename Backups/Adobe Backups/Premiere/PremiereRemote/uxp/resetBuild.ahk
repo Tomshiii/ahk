@@ -27,7 +27,7 @@ if !RegRead("HKLM\SOFTWARE\Node.js", "Version", 0)
     ExitApp(CONST.ErrorCode.NODE_NOT_INSTALLED)
 ;// enable  pnpm
 c := cmd.result("pnpm",, true)
-if c.ExitCode = 1 {
+if c.ExitCode != 0 {
     cmd.run(,,, "npm install -g pnpm",, "Hide")
 }
 
@@ -146,12 +146,12 @@ __runStep(command, dir := "", admin := false, okMax := 0) {
         return {ExitCode: res.ExitCode, response: res.response, failed: (res.ExitCode < 0 || res.ExitCode > okMax)}
     }
     res := cmd.run(admin,, keepWindow, command, dir, doHide)
-    code := (res.exitCode = "") ? -1 : res.exitCode   ; cmd.run returns null exitCode if Run threw
+    code := (res.exitCode = "" || res.exitCode == null) ? -1 : res.exitCode   ; cmd.run returns null exitCode if Run threw
     return {ExitCode: code, response: "", failed: (code < 0 || code > okMax)}
 }
 __fail(title, step) {
     __errorNotif()
-    errorLog(MethodError(title " failed (exit " step.ExitCode ")", -1), step.response,, true)
+    errorLog(MethodError(title " failed (exit " step.ExitCode ")", -1), step.response)
     __clearNotif()
 }
 

@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to contain a library of functions to interact with and move window elements.
  * @author tomshi
- * @date 2026/10/07
- * @version 1.3.4
+ * @date 2026/12/30
+ * @version 1.3.5
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -86,7 +86,9 @@ class Move {
      */
     static Adjust(xORy := "x", window := "A") {
         keys.allWait(2)
-        WinGetPos(&x, &y, &w, &h, title := (window = "A") ? winGet.Title() : title)
+        try WinGetPos(&x, &y, &w, &h, title := (window = "A") ? winGet.Title() : window)
+        catch
+            return
         hotkeys := getHotkeys()
         switch xORy {
             case "y":
@@ -164,7 +166,7 @@ class Move {
                 newX := (monitor.left + (width - newWidth)/2) ;using math to centre our newly created window
                 newY := (monitor.bottom - (height + newHeight)/2) ;using math to centre our newly created window
                 ;MsgBox("monitor = " monitor "`nwidth = " width "`nheight = " height "`nnewWidth = " newWidth "`nnewHeight = " newHeight "`nnewX = " newX "`nnewY = " newY "`nx = " x2 "`ny = " y2 "`nleft = " monitor.left "`nright = " right2 "`ntop = " top2 "`nbottom = " monitor.bottom) ;debugging
-                if monitor != mainMon ;if the current monitor isn't our main monitor we will increment the toggle variable
+                if monitor.monitor != mainMon ;if the current monitor isn't our main monitor we will increment the toggle variable
                     toggle += 1
                 else ;otherwise we reset the win variable
                     win := ""

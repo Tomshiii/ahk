@@ -16,6 +16,9 @@ if FileExist(pathAppdata)
     __create(pathAppdata)
 
 __create(path) {
+    ;// premiere won't have created the file yet if it hasn't been launched with this version/profile
+    if !FileExist(path)
+        return
     SplitPath(path,, &dir,, &name)
     FileAppend(StrReplace(FileRead(path), str, repString,,, 1), dir "\" name "_temp")
     FileMove(dir "\" name "_temp", path, true)

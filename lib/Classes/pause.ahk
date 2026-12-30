@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to contain functions that pause/suspend scripts.
  * @author tomshi, Lexikos
- * @date 2026/03/16
- * @version 1.1.1
+ * @date 2026/12/30
+ * @version 1.1.2
  ***********************************************************************/
 ; { \\ #Includes
 #Include "%A_Appdata%\tomshi\lib"
@@ -59,7 +59,7 @@ class Pause {
             DllCall("CloseHandle", "ptr", mainMenu)
 
             if (!SuspendOn != !isSuspended) {
-                SendMessage 0x111, ID_FILE_SUSPEND,,, "ahk_id " %&scriptHWND%
+                SendMessage 0x111, ID_FILE_SUSPEND,,, "ahk_id " scriptHWND
                 resetOrigDetect(orig)
                 Critical("Off")
                 return 1

@@ -39,7 +39,8 @@ for v in filepaths {
 
     if (!InStr(command, "|||") && StrLen(command . baseCommand A_Space extCommand append) >= 8191) ||
         (StrLen(Format('{1}{2} {3}{4}', SubStr(command, InStr(command, "|||",,, -1)), baseCommand, extCommand, append)) >= 8191) {
-            command := Format('{1} ||| {2} {3}{4}', command, baseCommand, extCommand, append)
+            ;// command ends with a dangling "&& " which cmd.exe rejects once the "|||" separator cuts it off
+            command := Format('{1} ||| {2} {3}{4}', RTrim(command, " &"), baseCommand, extCommand, append)
             continue
         }
 

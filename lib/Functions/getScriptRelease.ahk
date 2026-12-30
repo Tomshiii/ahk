@@ -22,7 +22,8 @@ getScriptRelease(beta := false, &changeVer := "", user := "Tomshiii", repo := "a
             errorLog(Error("Couldn't confirm a connection to the internet", -1),, 1)
             return false
         }
-    if !html := getHTML("https://github.com/" user "/" repo "/releases.atom")
+    html := getHTML("https://github.com/" user "/" repo "/releases.atom")
+    if !html || html == null
         return false
     loop {
         getrightURL := InStr(html, 'href="https://github.com/' user '/' repo '/releases/tag/', 1, 1, A_Index)

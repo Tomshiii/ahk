@@ -58,5 +58,5 @@ aeDir := winget.PathU(currentDir "\..\..\..\After Effects\AERemote\uxp")
 aeReplace := RunWait(aeDir "\replaceAERemote.ahk false " ec)
 if aeReplace != CONST.ErrorCode.GENERIC_PASS
     ExitApp(aeReplace)
-resetBuild := RunWait("resetBuild.ahk " isCCx A_Space isAE_CCx)
+resetBuild := RunWait("resetBuild.ahk " (isCCx = "" ? "unset" : isCCx) A_Space (isAE_CCx = "" ? "unset" : isAE_CCx))
 ExitApp(resetBuild)

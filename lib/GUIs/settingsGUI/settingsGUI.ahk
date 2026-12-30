@@ -1,7 +1,7 @@
 /************************************************************************
  * @author tomshi
- * @date 2026/12/25
- * @version 3.0.4
+ * @date 2026/12/30
+ * @version 3.0.5
  * @ai_disclosure this script is ai assisted. GUI development really isn't my strong suit, or what I enjoy doing - and the intricacies of lower level windows api's/dlls are way outisde my knowledge base. As a result this script has only exponentially improved since getting assistance. Pull requests to unslop are always welcome.
  ***********************************************************************/
 ; { \\ #Includes
@@ -10,20 +10,16 @@
 #Include GUIs\tomshiBasic.ahk
 #Include GUIs\settingsGUI\editValues.ahk
 #Include Classes\dark.ahk
-#Include Classes\tool.ahk
 #Include Classes\ptf.ahk
 #Include Classes\obj.ahk
 #Include Classes\WM.ahk
 #Include Classes\reset.ahk
-#Include Classes\winget.ahk
 #Include Classes\CLSID_Objs.ahk
 #Include Classes\notifyExt.ahk
 #Include Other\Notify\Notify.ahk
 #Include Other\Array.ahk
 #Include Other\AxAHK\lib\AxGui.ahk
-#Include Functions\refreshWin.ahk
 #Include Functions\detect.ahk
-#Include Functions\checkInternet.ahk
 #Include Functions\generateAdobeShortcut.ahk
 ;}
 

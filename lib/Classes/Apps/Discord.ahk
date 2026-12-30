@@ -1,8 +1,8 @@
 /************************************************************************
  * @description Speed up interactions with discord. Use this class at your own risk! Automating discord is technically against TOS!!
  * @author tomshi
- * @date 2026/11/20
- * @version 1.8.3
+ * @date 2026/12/30
+ * @version 1.8.4
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -92,7 +92,7 @@ class discord {
                     blocker.Off(), notifyExt.deleteIfExist('discordGenCache')
                     return
                 }
-                buttonBar.button.Invoke()
+                try buttonBar.button.Invoke()
                 blocker.Off(), notifyExt.deleteIfExist('discordGenCache')
                 return
             case "delete":
@@ -100,7 +100,7 @@ class discord {
                 if buttonBar = null
                     goto continueDefault
                 SendInput("{Shift down}")
-                buttonBar.button.ControlClick()
+                try buttonBar.button.ControlClick()
                 SendInput("{Shift up}")
                 blocker.Off(), notifyExt.deleteIfExist('discordGenCache')
                 return
@@ -110,7 +110,7 @@ class discord {
                     blocker.Off(), notifyExt.deleteIfExist('discordGenCache')
                     return
                 }
-                buttonBar.button.Invoke()
+                try buttonBar.button.Invoke()
                 blocker.Off(), notifyExt.deleteIfExist('discordGenCache')
                 return
             case "reply":
@@ -118,7 +118,7 @@ class discord {
                 buttonBar := this.__getBar("Reply", mousePos, retry)
                 if buttonBar = null
                     goto continueDefault
-                buttonBar.button.Invoke()
+                try buttonBar.button.Invoke()
                 if disableAutoReplyPing = false || this.__isDM() = true {
                     blocker.Off(), notifyExt.deleteIfExist('discordGenCache')
                     return
@@ -133,15 +133,20 @@ class discord {
             blocker.Off(), notifyExt.deleteIfExist('discordGenCache')
             return
         }
-        buttonBar.button.Expand()
-        msgActions := this.discordEl.WaitElement({Type: 50009, AutomationId:"message-actions"}, 1500)
+        try {
+            buttonBar.button.Expand()
+            msgActions := this.discordEl.WaitElement({Type: 50009, AutomationId:"message-actions"}, 1500)
+        } catch {
+            blocker.Off(), notifyExt.deleteIfExist('discordGenCache')
+            return
+        }
         notifyExt.deleteIfExist('discordGenCache')
 
         switch button {
             case "reply":
                 disableAutoReplyPing := CLSID_Objs.loadProp("UserSettings", "disc_disable_autoreply")
                 if disableAutoReplyPing = false || this.__isDM() = true {
-                    msgActions.FindElement({Type: 50011, AutomationId: "message-actions-reply"}).Invoke()
+                    try msgActions.FindElement({Type: 50011, AutomationId: "message-actions-reply"}).Invoke()
                     blocker.Off()
                     return
                 }

@@ -74,7 +74,8 @@ musicGUI()
                     text := "wmplayer"
                 case "VLC": Run(vlcObj.path)
             }
-            WinWait("ahk_exe " text ".exe")
+            if !WinWait("ahk_exe " text ".exe",, 10)
+                return
             WinActivate("ahk_exe " text ".exe")
         } catch {
             MyGui.Destroy()

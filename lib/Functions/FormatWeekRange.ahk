@@ -11,12 +11,12 @@
  * @param {Integer} [weeksFromNow=0] how many weeks to offset from the current week
  * @returns {String}
  */
-FormatWeekRange(weekStart := "M", weeksFromNow := 0) {
+formatWeekRange(weekStart := "M", weeksFromNow := 0) {
     now := A_Now
     dow := FormatTime(now, "WDay")
     switch weekStart {
-        case "M": offset := (dow = 1) ? -6  : (2 - dow)
-        case "S": offset := (dow = 1) ? dow : (1 - dow)
+        case "M": offset := (dow = 1) ? -6 : (2 - dow)
+        case "S": offset := (dow = 1) ?  0 : (1 - dow)
     }
 
 

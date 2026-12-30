@@ -36,7 +36,8 @@ class checklistTimer extends count {
         super.start() ;start the timer
         this.logger.start()
         this.reminder.stop()
-        Hotkey("Shift & Media_Play_Pause", this.stopObj)
+        if hotkeyCreate = true
+            Hotkey("Shift & Media_Play_Pause", this.stopObj)
     }
 
     /**
@@ -96,7 +97,8 @@ class checklistTimer extends count {
         this.logger.stop()
         this.reminder.start()
         this.count := IniRead(checklist, "Info", "time") ;then update the count so it will start from the new elapsed time instead of the original
-        Hotkey("Shift & Media_Play_Pause", this.startObj)
+        if hotkeyCreate = true
+            Hotkey("Shift & Media_Play_Pause", this.startObj)
     }
 
     /**
@@ -124,6 +126,8 @@ class checklistTimer extends count {
         this.buttonChange("stop")
         this.logger.stop()
         this.reminder.stop()
+        if hotkeyCreate = true
+            Hotkey("Shift & Media_Play_Pause", this.startObj)
         this.count := IniRead(checklist, "Info", "time") ;then update the count so it will start from the new elapsed time instead of the original
         this.StopWatch()
         newDate(&today)

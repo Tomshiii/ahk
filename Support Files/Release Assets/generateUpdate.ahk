@@ -6,11 +6,7 @@
 #Include Classes\Settings.ahk
 #Include Classes\ptf.ahk
 #Include Classes\CLSID_Objs.ahk
-#Include Classes\winGet.ahk
-#Include Classes\cmd.ahk
 #Include Classes\notifyExt.ahk
-#Include Functions\delaySI.ahk
-#Include Functions\getLocalVer.ahk
 #Include Functions\formatPreReleaseTag.ahk
 #Include Other\7zip\SevenZip.ahk
 #Include GUIs\tomshiBasic.ahk

@@ -2,8 +2,8 @@
  * @description A class to maintain "wrapper" functions that take normal ahk functions and instead return their variables as objects
  * @file obj.ahk
  * @author tomshi
- * @date 2026/10/07
- * @version 1.2.2
+ * @date 2026/12/30
+ * @version 1.2.3
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -260,10 +260,12 @@ class obj {
             }
         }
 
-        SetTimer(() => var := "timed out", -options.wait)
+        timer := () => var := "timed out"
+        SetTimer(timer, -opt.wait)
         while !var || var = "" {
             var := this.imgSrch(opt.imgFile, {x1: coord.x1, y1: coord.y1, x2: coord.x2, y2: coord.y2}, opt.tooltips)
         }
+        SetTimer(timer, 0)
         if var = "timed out"
             return false
         return {x: var.x, y: var.y}

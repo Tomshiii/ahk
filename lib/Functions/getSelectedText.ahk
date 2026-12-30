@@ -11,10 +11,10 @@
  */
 getSelectedText() {
     attemptAHK := ahkGetSelectedText()
+    if attemptAHK
+        return attemptAHK
     attemptUIA := uiaGetSelectedText()
-    if !attemptAHK && !attemptUIA
-        return clipGetSelectedText()
-    return (!attemptAHK ? attemptUIA : attemptAHK)
+    return (!attemptUIA) ? clipGetSelectedText() : attemptUIA
 }
 
 /** Determines the selected text using the clipboard */

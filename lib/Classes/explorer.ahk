@@ -1,8 +1,8 @@
 /************************************************************************
  * @description
  * @author tomshi
- * @date 2026/12/08
- * @version 1.1.6
+ * @date 2026/12/30
+ * @version 1.1.7
  ***********************************************************************/
 ; { \\ #Includes
 #Include "%A_Appdata%\tomshi\lib"
@@ -199,8 +199,8 @@ class explorer {
         if !InStr(currWin, "Search Results in") {
             return false
         }
-        try explorerEl := this.__createUIAelement(currWin, true)
-        catch {
+        explorerEl := this.__createUIAelement(currWin, true)
+        if !explorerEl {
             try activeTab.comObj.GoBack()
             return null
         }
@@ -262,7 +262,7 @@ class explorer {
 
         __doActivate(targetPath, fileToSelect, *) {
             if !WinActive("ahk_exe explorer.exe")
-                return
+                return false
             SVSI_SELECT := 0x1
             SVSI_DESELECTOTHERS := 0x4
             SVSI_ENSUREVISIBLE := 0x8
@@ -279,19 +279,19 @@ class explorer {
                     itemPath := targetPath "\" fileToSelect
                     folderItem := folderView.Folder.ParseName(fileToSelect)
                     if folderItem {
-                        didSelection := true
                         folderView.SelectItem(folderItem, flags)
-                        break
+                        return true
                     }
                 } catch {
                     continue
                 }
             }
+            return false
         }
-        __doActivate(targetPath, fileToSelect)
+        selection := __doActivate(targetPath, fileToSelect)
         if checkAgain = true
             SetTimer((*) => __doActivate.Bind(targetPath, fileToSelect), -1500)
-        return
+        return selection
     }
 
     /**

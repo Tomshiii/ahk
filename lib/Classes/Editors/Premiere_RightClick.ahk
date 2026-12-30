@@ -2,8 +2,8 @@
  * @description move the Premiere Pro playhead to the cursor
  * @premVer 27.0
  * @author tomshi, taranVH
- * @date 2026/12/06
- * @version 2.5.15
+ * @date 2026/12/30
+ * @version 2.5.16
  ***********************************************************************/
 ; { \\ #Includes
 #Include "%A_Appdata%\tomshi\lib"
@@ -167,13 +167,18 @@ class rbuttonPrem {
 		search := prem.__getPixelRegion(prem.playhead, coordObj.x - 4, coordObj.y, coordObj.x + 6, coordObj.y,, this.title, &xcol, &ycol)
 		if search.found = true {
 			block.On()
-			this.origTool := prem.getSelectedTool()
-			prem.selectTool("Selection Tool", "hotkey")
-			SendInput(KSA.prem.selectionTool)
-			MouseMove(xcol, ycol)
-			SendInput("{LButton Down}")
-			MouseMove(coordObj.x, coordObj.y)
-			block.Off()
+			;// these UIA calls can throw if premiere is hung; finally guarantees inputs
+			;// are released instead of staying blocked until the error dialog is dismissed
+			try {
+				this.origTool := prem.getSelectedTool()
+				prem.selectTool("Selection Tool", "hotkey")
+				SendInput(KSA.prem.selectionTool)
+				MouseMove(xcol, ycol)
+				SendInput("{LButton Down}")
+				MouseMove(coordObj.x, coordObj.y)
+			} finally {
+				block.Off()
+			}
 			this.colourOrNorm := true
 
 			SetTimer(checktap.Bind(currHotkey), -50)
@@ -241,7 +246,6 @@ class rbuttonPrem {
 	}
 
 	__setHooks(allChecks) {
-		mouseList := Mip("LButton", true, "RButton", true, "MButton", true, "WheelUp", true, "WheelDown", true, "XButton1", true, "XButton2", true)
 		;// set what `LButton` & `XButton2` do
 		if this.ihM != false
 			this.ihM := false
@@ -341,6 +345,19 @@ class rbuttonPrem {
 		;// a hotkey that has modifiers in it; eg. `&`/`<`/`!` etc
 		this.sendHotkey := (IsSet(sendOnFailure)) ? sendOnFailure : "{Blind}{" A_ThisHotkey "}"
 		this.checkedHotkey := A_ThisHotkey
+
+		;// re-entrancy guard: if a movePlayhead run is already active (eg. XButton1 firing
+		;// while RButton is held) a 2nd instance would race over MouseHook, block.On/Off
+		;// and the playback flags — send the fallback hotkey and bail
+		try {
+			rClick := CLSID_Objs.loadProp("prem", "RClickIsActive")
+			if rClick = true {
+				SendInput(this.sendHotkey)
+				return
+			}
+		} finally {
+			rClick := ""
+		}
 		if !this.__chkHotkey(this.checkedHotkey) {
 			errorLog(MethodError("GetKeyState will not work with the current hotkey"), this.checkedHotkey)
 			SendInput(this.sendHotkey)

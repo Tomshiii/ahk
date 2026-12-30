@@ -31,7 +31,7 @@ listArr := []
 coreFuncObj := unset
 __checkClose(hwnd, title) {
     if WinExist(hwnd) {
-        ProcessClose(hwnd)
+        ProcessClose(WinGetPID(hwnd))
         hwnd := winExt.ExistRegex(title,,,, true)
         if hwnd {
             try winExt.CloseRegex(hwnd,,,, true)
@@ -71,12 +71,12 @@ for i, v in listArr {
 
 if coreFunc := winExt.ExistRegex("Core Functionality.ahk ahk_class AutoHotkey",,,, true) {
     coreFuncObj := resetter.__parseInfo(coreFunc, incChecklist ?? false)
-    if !IsSet(coreFuncObj) {
+    if !coreFuncObj {
         if Notify.Exist("reloadAllAlert")
             try Notify.Destroy("reloadAllAlert")
         throw TargetError("Could not determine ``Core Functionality.ahk``")
     }
-    ProcessClose(coreFunc)
+    ProcessClose(WinGetPID(coreFunc))
     __checkClose(coreFunc, "Core Functionality.ahk ahk_class AutoHotkey")
 }
 

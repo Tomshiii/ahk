@@ -4,10 +4,15 @@
 #Include Other\JSON.ahk
 ; }
 
-try args := A_Args
-
-rebuildAE := args[1] ?? true
-incrementVer := args[2] ?? false
+try a1 := A_Args.Get(1)
+try a2 := A_Args.Get(2)
+rebuildAE    := (a1 ?? true)
+incrementVer := (a2 ?? false)
+;// CLI args arrive as strings, so "false"/"0" must be read as false
+if rebuildAE is String
+    rebuildAE := ("false" || rebuildAE = "0") ? false : true
+if incrementVer is String
+    incrementVer := (incrementVer = "true" || incrementVer = "1") ? true : false
 
 ;// build the UXP version of PremiereRemote (.ccx) from my local install
 uxpPluginLoc  := A_AppData "\Adobe\UXP\Plugins\External\PremiereRemote-uxp"
@@ -42,6 +47,10 @@ FileAppend(premManifest, uxpInstallLoc "\manifest.json")
 FileAppend(premManifest, localPath "\manifest.json")
 if incrementVer {
     try FileDelete(metaFile)
+    ;// if the delete failed, appending would double the version ("4.0.04.0.1")
+    ;// and next run's split[3] + 1 would silently ship a bogus number
+    if FileExist(metaFile)
+        throw TargetError("Couldn't delete the ccx.version file`n" metaFile)
     FileAppend(mani["version"], metaFile)
 }
 if !FileExist(sevenZipExe)

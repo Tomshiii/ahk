@@ -14,7 +14,7 @@
 timeline(timeline, x1, x2, y1) {
     coord.w()
     MouseGetPos(&xpos, &ypos)
-    if !(xpos > x1 && xpos < x2) && !(ypos > y1) ;this function will only trigger if your cursor is within the timeline. This ofcourse can break if you accidently move around your workspace
+    if !(xpos > x1 && xpos < x2) || !(ypos > y1) ;this function will only trigger if your cursor is within the timeline. This ofcourse can break if you accidently move around your workspace
         return
     block.On()
     MouseMove(xpos, timeline) ;this will warp the mouse to the top part of your timeline defined by &timeline

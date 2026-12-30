@@ -118,7 +118,7 @@ activeScripts()
     }
     _createCheck()
 
-    SetTimer(checkScripts, -100)
+    SetTimer(checkScripts, -500)
 
     ;close button
     MyGui[scripts[scripts.Length]].GetPos(, &resolveHeight) ;get ypos of resolve checkbox (the last item)
@@ -159,7 +159,7 @@ activeScripts()
         loop scripts.Length {
             try MyGui[scripts[A_Index]].Value := winExt.ExistRegex(names[scripts[A_Index]] " - AutoHotkey",,,, true) ? 1 : 0
         }
-        SetTimer(, -100)
+        SetTimer(, -500)
     }
 
     MyGui.OnEvent("Escape", escape)

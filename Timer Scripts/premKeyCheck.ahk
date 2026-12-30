@@ -37,6 +37,7 @@ class premKeyCheck extends count {
     Tick() {
         if !WinExist(Editors.Premiere.winTitle)
             return
+        this.__checkKeys()
     }
 
     __remoteStop() {

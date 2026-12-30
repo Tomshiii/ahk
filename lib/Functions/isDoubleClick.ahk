@@ -6,8 +6,9 @@
  */
 isDoubleClick(delay := 250, priorKeyOrHotkey := "hotkey") {
     priorKeyOrHotkey := (priorKeyOrHotkey != "hotkey" && priorKeyOrHotkey != "key") ? "hotkey" : priorKeyOrHotkey
-    priorKeyOrHotkey := (priorKeyOrHotkey = "hotkey") ? A_PriorHotkey ?? A_ThisHotkey : A_PriorHotkey ?? A_ThisHotkey
+    ;// "key" asks what the previously pressed key was, "hotkey" what the previous hotkey was
+    priorKeyOrHotkey := (priorKeyOrHotkey = "hotkey") ? A_PriorHotkey ?? A_ThisHotkey : A_PriorKey ?? A_ThisHotkey
     if priorKeyOrHotkey = A_ThisHotkey && A_TimeSincePriorHotkey <= delay
-		  return true
+        return true
     return false
 }

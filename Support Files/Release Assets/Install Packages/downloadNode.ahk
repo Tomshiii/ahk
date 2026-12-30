@@ -7,7 +7,8 @@ downloadNode(dlDest) {
     ; Parse out first LTS version - find "lts" that isn't false
     json := whr.ResponseText
     ; crude but effective extraction
-    RegExMatch(json, '"version":"(v[\d.]+)"[^}]+"lts":"', &m)
+    if !RegExMatch(json, '"version":"(v[\d.]+)"[^}]+"lts":"', &m)
+        throw TargetError("Could not determine the latest Node.js LTS version from https://nodejs.org/dist/index.json", -1)
     version := m[1]
 
     url := "https://nodejs.org/dist/" . version . "/node-" . version . "-x64.msi"

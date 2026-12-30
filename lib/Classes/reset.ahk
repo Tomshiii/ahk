@@ -1,8 +1,8 @@
 /************************************************************************
  * @description a class to contain functions used to action all active ahk scripts. These functions are designed specifically for my repo and may encounter unexpected issues with other scripts
  * @author tomshi
- * @date 2026/12/25
- * @version 1.1.20
+ * @date 2026/12/30
+ * @version 1.1.21
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -14,7 +14,6 @@
 #Include Classes\obj.ahk
 #Include Classes\Mip.ahk
 #Include Classes\CLSID_Objs.ahk
-#Include Classes\ptf.ahk
 #Include Functions\detect.ahk
 #Include Classes\winGet.ahk
 #Include Classes\winExt.ahk
@@ -28,7 +27,7 @@ class reset {
                 this.ignoreScript.Set(A_LoopFileName, 1)
         }
 
-        this.ignoreScript := this.ignoreScript.Set("PC Startup.ahk", 1, "PC Startup_work.ahk", 1, "Initialise.ahk", 1, "Initialise_work.ahk", 1, "launcher.ahk", 1, "Notify Creator.ahk", 1, "MsgBoxCreator.ahk", 1, "syncOnConnect.ahk", 1, "uninstall.ahk", 1, "closeAll.ahk", 1, "reloadAll.ahk", 1, "Add game to gameCheck.ahk", 1, "Install Tomshi AHK.ahk", 1, "WindowSpy.ahk", 1, "UIA.ahk", 1, "ahkProvider.ahk", 1, "syncOnConnect.ahk", 1)
+        this.ignoreScript := this.ignoreScript.Set("PC Startup.ahk", 1, "PC Startup_work.ahk", 1, "Initialise.ahk", 1, "Initialise_work.ahk", 1, "launcher.ahk", 1, "Notify Creator.ahk", 1, "MsgBoxCreator.ahk", 1, "syncOnConnect.ahk", 1, "uninstall.ahk", 1, "closeAll.ahk", 1, "reloadAll.ahk", 1, "Add game to gameCheck.ahk", 1, "Install Tomshi AHK.ahk", 1, "WindowSpy.ahk", 1, "UIA.ahk", 1, "ahkProvider.ahk", 1)
         if ignoreCoreFunc
             this.ignoreScript.Set("Core Functionality.ahk", 1)
     }
@@ -53,11 +52,11 @@ class reset {
      */
     __parseInfo(value, includeChecklist) {
         Critical()
-        if this.ignoreScript.Has(winExt.TitleRegex(value,, this.ignoreString,, true))
-            return false
         try {
-            ; logger := Log()
             name := winExt.TitleRegex(value,, this.ignoreString,, true)
+            if this.ignoreScript.Has(name)
+                return false
+            ; logger := Log()
             switch {
                 case InStr(name, " - AutoHotKey v",,, 1): path := SubStr(name, 1, InStr(name, " -",,, 1) -1)
                 default: return false
@@ -72,8 +71,9 @@ class reset {
                 return false
             }
             return {scriptName: script.name, PID: value, path: path}
+        } finally {
+            Critical("Off")
         }
-        Critical("Off")
     }
 
     /**
@@ -159,7 +159,7 @@ class reset {
     static ext_reload(includeChecklist := false) {
         Critical()
         if !winExt.ExistRegex("reloadAll.ahk ahk_class AutoHotkey",,,, true)
-            RunWait(ptf.SupportFiles "\reloadAll.ahk " includeChecklist . true)
+            RunWait(ptf.SupportFiles "\reloadAll.ahk" A_Space includeChecklist A_Space true)
         Critical("Off")
     }
 

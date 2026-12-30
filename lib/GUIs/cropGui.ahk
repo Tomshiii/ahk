@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A GUI to quickly horizontally crop video files using ffmpeg
  * @author tomshi
- * @date 2025/12/20
- * @version 1.1.0
+ * @date 2026/12/30
+ * @version 1.1.1
  ***********************************************************************/
 
 ;// this script requires ffmpeg to be installed correctly and in the system path
@@ -79,7 +79,7 @@ class cropGui extends encodeGUI {
                     half := (this[this.nameCleansed.Get(k) "Radio"].value = 1) ? '"crop=iw:ih/2:0:0"' : '"crop=iw:ih/2:0:oh"'
             }
             ;// build command
-            command := Format('ffmpeg -i "{1}" -c:v {2} -preset {3} {4} -c:a copy -filter:v {6} "{5}"', this.getFile "\" v, "libx26" this.h26, this.preset, crfOrBR, this.getFile "\" StrReplace(v, ".mkv", "") "_cropped.mp4", half)
+            command := Format('ffmpeg -i "{1}" -c:v {2} -preset {3} {4} -c:a copy -filter:v {6} "{5}"', this.getFile "\" v, "libx26" this.h26, this.preset, crfOrBR, this.getFile "\" obj.SplitPath(v).NameNoExt "_cropped.mp4", half)
             cmd.run(false, true, false, command, this.getFile)
         }
     }

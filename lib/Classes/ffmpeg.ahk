@@ -1,18 +1,16 @@
 /************************************************************************
  * @description a class to contain often used functions to quickly and easily access common ffmpeg commands
  * @author tomshi
- * @date 2026/11/05
- * @version 1.5.0
+ * @date 2026/12/30
+ * @version 1.5.1
  ***********************************************************************/
 
 ; { \\ #Includes
 #Include "%A_Appdata%\tomshi\lib"
-#Include Classes\tool.ahk
 #Include Classes\cmd.ahk
 #Include Classes\obj.ahk
 #Include Classes\winGet.ahk
 #Include Classes\errorLog.ahk
-#Include Classes\switchTo.ahk
 #Include Classes\explorer.ahk
 #Include Classes\notifyExt.ahk
 #Include Functions\useNVENC.ahk
@@ -119,8 +117,12 @@ class ffmpeg {
      */
     merge_audio_video(videoFilePath, audioFilePath) {
         finalPath := obj.SplitPath(videoFilePath)
+        output := finalPath.dir "\" finalPath.NameNoExt ".mp4"
+        ;// ffmpeg won't write over the input file, so index the output when they would be the same
+        if output = videoFilePath
+            output := this.__getIndex(videoFilePath, "mp4")
         ;// ffmpeg -i video.mp4 -i audio.wav -c:v copy -c:a aac output.mp4
-        cmd.run(false, true, false, Format("ffmpeg -i `"{1}`" -i `"{2}`" -c:v copy -c:a aac `"{3}.mp4`"", videoFilePath, audioFilePath, finalPath.dir "\" finalPath.NameNoExt))
+        cmd.run(false, true, false, Format("ffmpeg -nostdin -i `"{1}`" -i `"{2}`" -c:v copy -c:a aac `"{3}`"", videoFilePath, audioFilePath, output))
     }
 
     /**
@@ -157,7 +159,11 @@ class ffmpeg {
         ;// ffmpeg -i input.mp4 -c:v libx264 -preset medium [-crf 17]/[-b:v 30000k] output.mp4
         ;// ffmpeg -i "{1}" -c:v h264_nvenc -preset 16 -cq 17 "{2}"
         ;// see all settings relating to nvenc; ffmpeg -h encoder=hevc_nvenc
-        command := Format("ffmpeg -i `"{1}`" -c:v {5} -preset {3} {4} `"{2}.mp4`"", videoFilePath, finalPath.dir "\" finalFileName, preset, qualParam, codec)
+        output := finalPath.dir "\" finalFileName ".mp4"
+        ;// ffmpeg won't write over the input file, so index the output when they would be the same
+        if output = videoFilePath
+            output := this.__getIndex(videoFilePath, "mp4")
+        command := Format("ffmpeg -nostdin -i `"{1}`" -c:v {5} -preset {3} {4} `"{2}`"", videoFilePath, output, preset, qualParam, codec)
         cmd.run(false, true, false, command)
     }
 
@@ -404,8 +410,9 @@ class ffmpeg {
         if !IsSet(durationval) || durationval = 0 || durationval = "0"
             durationval := (this.__getDuration(path))- startval
         command := Format('ffmpeg -ss {1} -i "{3}" -t {2} {5} "{4}"', startval, durationval, path, outputFile, commands)
-        cmd.run(,,, command)
-        if overwrite {
+        exitCode := cmd.run(,,, command).exitCode
+        ;// only replace the original once ffmpeg exited 0 and actually wrote the output
+        if overwrite && exitCode = 0 && FileExist(outputFile) {
             FileDelete(path)
             FileMove(outputFile, path)
         }
@@ -511,8 +518,9 @@ class ffmpeg {
             return
         outputFile := this.__getIndex(filepath)
         command := Format('ffmpeg -i "{1}" -filter:a "volume={2}dB" "{3}"', filepath, dbVal, outputFile)
-        cmd.run(,,, command)
-        if overwrite {
+        exitCode := cmd.run(,,, command).exitCode
+        ;// only replace the original once ffmpeg exited 0 and actually wrote the output
+        if overwrite && exitCode = 0 && FileExist(outputFile) {
             FileDelete(filepath)
             FileMove(outputFile, filepath)
         }
@@ -532,8 +540,9 @@ class ffmpeg {
         RegExMatch(passOne, "\{([^}]*)\}", &passOne)
         passOneResult := JSON.parse(passOne[])
         command := Format('ffmpeg -i "{1}" -af "loudnorm=I={2}:TP={3}:LRA={4}:measured_I={5}:measured_TP={6}:measured_LRA={7}:measured_thresh={8}:offset={9}:linear=true:print_format=none" "{10}"', filepath, IL, TPL, LRT, passOneResult['input_i'], passOneResult['input_tp'], passOneResult['input_lra'], passOneResult['input_thresh'], passOneResult['target_offset'], outputFile)
-        cmd.run(,,, command)
-        if overwrite {
+        exitCode := cmd.run(,,, command).exitCode
+        ;// only replace the original once ffmpeg exited 0 and actually wrote the output
+        if overwrite && exitCode = 0 && FileExist(outputFile) {
             FileDelete(filepath)
             FileMove(outputFile, filepath)
         }
@@ -547,8 +556,9 @@ class ffmpeg {
     adjustGain_dynAud(filepath, overwrite := false) {
         outputFile := this.__getIndex(filepath)
         command := Format('ffmpeg -i "{1}" -filter:a "dynaudnorm" "{2}', filepath, outputFile)
-        cmd.run(,,, command)
-        if overwrite {
+        exitCode := cmd.run(,,, command).exitCode
+        ;// only replace the original once ffmpeg exited 0 and actually wrote the output
+        if overwrite && exitCode = 0 && FileExist(outputFile) {
             FileDelete(filepath)
             FileMove(outputFile, filepath)
         }

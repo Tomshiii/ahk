@@ -42,7 +42,7 @@ for v in activeWindows {
     }
     ; logger.Append("closing: " getInfo.scriptName)
     ; try pause.pause(StrReplace(getInfo.scriptName, ".ahk", ""), false)
-    ProcessClose(getInfo.PID)
+    try ProcessClose(WinGetPID(getInfo.PID))
     if !checkPID := winExt.ExistRegex(getInfo.PID,, resetter.ignoreString,, true)
         continue
     try WinClose(checkPID)
@@ -50,7 +50,7 @@ for v in activeWindows {
 Critical("Off")
 __checkClose(hwnd, title) {
     if hwnd {
-        ProcessClose(hwnd)
+        try ProcessClose(WinGetPID(hwnd))
         hwnd := winExt.ExistRegex(title,, resetter.ignoreString,, true)
         if hwnd {
             try WinClose(hwnd)

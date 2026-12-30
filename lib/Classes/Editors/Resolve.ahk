@@ -2,8 +2,8 @@
  * @description A library of useful Resolve functions to speed up common tasks
  * Last tested on Davinci Resolve v20.1
  * @author tomshi
- * @date 2026/08/31
- * @version 1.6.1
+ * @date 2026/12/30
+ * @version 1.6.2
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -210,18 +210,22 @@ class Resolve {
         SendInput(effect)
         colError()
         {
-            block.off
+            block.Off()
             errorLog(TargetError("Couldn't find the desired effect", -1, effect),, 1)
-            return
+            return false
         }
         if !colour := obj.MousePos() {
             block.Off()
             return
         }
-        if !ImageSearch(&effx, &effy, colour.x - (A_ScreenWidth/3), colour.y, colour.x, colour.y + (A_ScreenHeight/3), "*2 " ptf.Resolve folder "3.png")
+        if !ImageSearch(&effx, &effy, colour.x - (A_ScreenWidth/3), colour.y, colour.x, colour.y + (A_ScreenHeight/3), "*2 " ptf.Resolve folder "3.png") {
             colError()
-        if !PixelSearch(&findx, &findy, effx + 5, effy, effx + 20, effy + 50, 0x000000)
+            return
+        }
+        if !PixelSearch(&findx, &findy, effx + 5, effy, effx + 20, effy + 50, 0x000000) {
             colError()
+            return
+        }
         MouseMove(findx, findy + 5, 2)
         SendInput("{Click Down}")
         MouseMove(orig.x, orig.y, 2) ;moves the mouse at a slower, more normal speed because resolve doesn't like it if the mouse warps instantly back to the clip
@@ -308,6 +312,7 @@ class Resolve {
                 block.Off()
                 MouseMove(orig.x, orig.y)
                 errorLog(Error("Couldn't find the desired button", -1, button),, 1)
+                return
             }
         MouseMove(xh, yh)
         SendInput("{Click}")

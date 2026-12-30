@@ -121,7 +121,11 @@ installMissingFonts(dir, allUsers := false) {
         if !RegExMatch(A_LoopFileName, "i)\.(ttf|otf|ttc)$")
             continue
 
-        names := fontFullNames(A_LoopFileFullPath)
+        ;// a truncated or corrupt font can throw from RawRead, or make Buffer() try to
+        ;// allocate gigabytes — treat it as unreadable instead of killing the whole sync
+        try names := fontFullNames(A_LoopFileFullPath)
+        catch
+            names := []
         if !names.Length {                       ; couldn't parse, so report it rather than guess
             unreadable.Push(A_LoopFileFullPath)
             continue

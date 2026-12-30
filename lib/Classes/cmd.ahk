@@ -2,8 +2,8 @@
  * @description a class to contain often used cmd functions
  * @file cmd.ahk
  * @author tomshi
- * @date 2026/12/26
- * @version 1.3.7
+ * @date 2026/12/30
+ * @version 1.3.8
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -223,12 +223,16 @@ class cmd {
     static inUseDrives() {
         drives := Map()
         driveList := this.result("net use")
-        loop {
-            if !colon := InStr(driveList, ":",,, A_Index)
-                break
+        pos := 1
+        while colon := InStr(driveList, ":",,, pos) {
+            pos := colon + 1
             letter := SubStr(driveList, colon-1, 1)
-            path   := SubStr(driveList, backslash := InStr(driveList, "\\",, colon, 1), InStr(driveList, A_Space,, backslash, 1)-backslash)
-            drives.Set(letter, path)
+            if !(backslash := InStr(driveList, "\\",, colon, 1))
+                continue
+            pathEnd := InStr(driveList, A_Space,, backslash, 1)
+            if !pathEnd
+                continue
+            drives.Set(letter, SubStr(driveList, backslash, pathEnd-backslash))
         }
         return drives
     }

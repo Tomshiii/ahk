@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to contain often used tooltip/traytip functions for easier coding.
  * @author tomshi
- * @date 2025/12/20
- * @version 1.3.0
+ * @date 2026/12/30
+ * @version 1.3.1
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -130,16 +130,20 @@ class tool {
         timeout := (!IsInteger(timeout) && IsFloat(timeout)) ? timeout * 1000 : timeout
 
         ;// if necessary, log original mouse coords
-        if !origMouse := (both = false || none = true) ? obj.MousePos() : {x: 0, y:0}
+        if !origMouse := (both = false || none = true) ? obj.MousePos() : {x: 0, y:0} {
+            this().__returnCoords(priorCoords.Tooltip, priorCoords.Mouse, priorLines)
             return
+        }
         time := A_TickCount ;log our starting time
 
         ;//! creating the tooltip
         try ttw := ToolTip(message, origMouse.x + x, origMouse.y + y, WhichToolTip) ;// produce the initial tooltip
-        catch
+        catch {
+            this().__returnCoords(priorCoords.Tooltip, priorCoords.Mouse, priorLines)
             return
+        }
         if !(darkMode ?? isDarkMode)
-            SystemThemeAwareToolTip.IsDarkMode := false
+            DllCall("uxtheme\SetWindowTheme", "ptr", ttw, "ptr", StrPtr(""), "ptr", 0) ;// style only this tooltip's hwnd as light
         else if (darkMode ?? isDarkMode)
             DllCall("uxtheme\SetWindowTheme", "ptr", ttw, "ptr", StrPtr("DarkMode_Explorer"), "ptr", 0)
         this.%WhichToolTip% := true ;// set tooltip var to true

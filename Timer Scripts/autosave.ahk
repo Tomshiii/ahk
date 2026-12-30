@@ -1,8 +1,8 @@
 /************************************************************************
  * @description a script to handle autosaving Premiere Pro & After Effects without requiring user interaction
  * @author tomshi
- * @date 2026/12/09
- * @version 2.3.12
+ * @date 2026/12/30
+ * @version 2.3.13
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -56,6 +56,7 @@ ExitFunc(ExitReason, ExitCode) {
     block.Off()
     try autoSave.__disarmSeqGuard()
     try autoSave.stop() ;// also tears down the save override InputHook
+    try WinSetTransparent(255, editors.AE.winTitle) ;// AE may still be fully transparent if we exited mid-save
     try CLSID_Objs.writeProp("prem", "autoSaveSaving", false)
     checkstuck()
 }
@@ -159,6 +160,8 @@ class adobeAutoSave extends count {
             if this.aeExist = true
                 this.__resetAETrans()
         } finally {
+            if this.aeExist = true ;// restore transparency in case an error skipped __saveAE's cleanup
+                try this.__resetAETrans()
             try this.__reset()            ; also disarms the sequence guard
             try this.__stopSaveAsWatch()  ; also clears selfInitiatedSave
             this.__setSaveGuard(false)
@@ -384,7 +387,7 @@ class adobeAutoSave extends count {
         this.idleTimerFn := ""
 
         ;// the user (or a save window) beat us to it
-        if this.resetingSave = true || WinExist("Save Project") {
+        if this.resetingSave = true || WinExist(prem.windowLocale_SaveProj) || WinExist(ae.windowLocale_SaveProj) {
             this.resetingSave := true
             return this.__finishIdle(false)
         }
@@ -552,13 +555,13 @@ class adobeAutoSave extends count {
 
     /**
      * Check for a window containing a class used by windows to denote that a file select/dir select GUI is open (ie. a save window)
-     * @param {String} which denotes which application exe to check for. Defaults to `Adobe Premiere Pro` - After Effects would be `AfterFX`
+     * @param {String} which denotes which application exe to check for (the full `ahk_exe` title). Defaults to `prem.exeTitle` - After Effects would be `ae.exeTitle`
      * @returns {Boolean} true if the window **doesn't** exist or false if it does
      */
-    __checkDialogueClass(which := "Adobe Premiere Pro") {
+    __checkDialogueClass(which := prem.exeTitle) {
         if InStr(which, "Premiere Pro") && (WinExist("ahk_class PLUGPLUG_UI_NATIVE_WINDOW_CLASS_NAME ahk_exe " prem.exeTitle) && DirExist(A_AppData "\Knights of the Editing Table\excalibur"))
             return false
-        if WinExist("ahk_class #32770 ahk_exe " which ".exe")
+        if WinExist("ahk_class #32770 " which)
             return false
         return true
     }
@@ -746,12 +749,12 @@ class adobeAutoSave extends count {
             ControlSend("{Ctrl Up}",, this.premWindow.wintitle)
 
             ;// waiting for save dialogue to open & close
-            if !WinWait("Save Project",, 3)
+            if !WinWait(prem.windowLocale_SaveProj,, 3)
                 return
 
             blocker.Off()
             this.__stopSaveAsWatch(saveAsTitle)
-            if !WinWaitClose("Save Project",, 3)
+            if !WinWaitClose(prem.windowLocale_SaveProj,, 3)
                 return
         } finally {
             blocker.Off()
@@ -770,7 +773,7 @@ class adobeAutoSave extends count {
             return
 
         ;// checking for save dialogue box
-        if !this.__checkDialogueClass("AfterFX") || ae.__busyWindows() {
+        if !this.__checkDialogueClass(ae.exeTitle) || ae.__busyWindows() {
             notifyExt.showIfNotExist("autosaveaeBusy",, 'AE appears to be busy, cancelling save attempt...', 'iconi',,, 'dur=2 show=Fade@250 hide=Fade@250 maxW=400 bdr=0x75aedc')
             return
         }
@@ -797,7 +800,7 @@ class adobeAutoSave extends count {
 
         block.On()
         checkStuck()
-        saveAsTitle := "Save As " editors.AE.winTitle
+        saveAsTitle := ae.windowLocale_SaveAs A_Space editors.AE.winTitle
         this.__startSaveAsWatch(saveAsTitle)
         this.selfInitiatedSave := true
 
@@ -809,7 +812,7 @@ class adobeAutoSave extends count {
             this.__resetAETrans()
             return
         }
-        checkAgain := this.__checkDialogueClass("AfterFX")
+        checkAgain := this.__checkDialogueClass(ae.exeTitle)
         if ((procName = "AfterFX.exe" || procName = "AfterFX (Beta).exe") && (procClassIsAE != true)) || !checkAgain {
             ;// ae may be busy
             block.Off()
@@ -905,10 +908,13 @@ class adobeAutoSave extends count {
             return
         try {
             Critical()
-            WinWaitClose(ae.windowLocale_SaveProj A_Space editors.AE.winTitle) ;// this is necessary, you can't reset transparency of the main window if the save window is open
-            sleep 100
-            WinSetTransparent(255, editors.AE.winTitle)
-            Critical("Off")
+            try {
+                WinWaitClose(ae.windowLocale_SaveProj A_Space editors.AE.winTitle) ;// this is necessary, you can't reset transparency of the main window if the save window is open
+                sleep 100
+                WinSetTransparent(255, editors.AE.winTitle)
+            } finally {
+                Critical("Off")
+            }
         } catch {
             errorLog(Error("Failed to reset transparency", -1),, true)
         }
@@ -922,10 +928,10 @@ class adobeAutoSave extends count {
             rClick := CLSID_Objs.loadProp("prem", "RClickIsActive")
             if rClick = true || GetKeyState(this.rClickPrem, "P") = true || (this.movePlayhead != false && GetKeyState(this.movePlayhead) = true) || GetKeyState(this.rClickMove, "P") = true {
                 InstallMouseHook(false)
-                premObj := ""
+                rClick := ""
                 return true
             }
-            premObj := ""
+            rClick := ""
         }
         InstallMouseHook(false)
         return false

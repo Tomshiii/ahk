@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to contain often used functions to open/cycle between windows of a certain type.
  * @author tomshi
- * @date 2026/12/10
- * @version 1.4.8
+ * @date 2026/12/30
+ * @version 1.4.9
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -68,22 +68,25 @@ class switchTo {
     static __explorerToggleFullscreen(newWin := false) {
         sleep 300
         block.On()
-        WinSetTransparent(0, "ahk_class CabinetWClass")
-        WinActivate("ahk_class CabinetWClass") ;in win11 running explorer won't always activate it, so it'll open in the backround
-        if newWin = true
-            sleep 150
-        delaySI(150, "{F11}", "{F11}")
-        sleep 100
-        allWin := WinGetList("ahk_class CabinetWClass")
-        for v in allWin {
-            try {
-                checkTran := WinGetTransparent(v)
-                if IsInteger(checkTran) && checkTran != 255
-                    WinSetTransparent(255, v)
+        try {
+            WinSetTransparent(0, "ahk_class CabinetWClass")
+            WinActivate("ahk_class CabinetWClass") ;in win11 running explorer won't always activate it, so it'll open in the backround
+            if newWin = true
+                sleep 150
+            delaySI(150, "{F11}", "{F11}")
+            sleep 100
+            allWin := WinGetList("ahk_class CabinetWClass")
+            for v in allWin {
+                try {
+                    checkTran := WinGetTransparent(v)
+                    if IsInteger(checkTran) && checkTran != 255
+                        WinSetTransparent(255, v)
+                }
+                sleep 1
             }
-            sleep 1
+        } finally {
+            block.Off()
         }
-        block.Off()
     }
 
     /**
@@ -112,7 +115,7 @@ class switchTo {
         Critical()
         orig := detect(, "regex")
         GroupAdd("explorers", "ahk_class CabinetWClass")
-        GroupAdd("explorers", "ahk_class #32770", ignoreString) ;these are usually save dialoge windows from any program
+        GroupAdd("explorers", "ahk_class #32770",, RTrim(ignoreString, "|")) ;these are usually save dialoge windows from any program
         GroupAdd("explorers", "ahk_class OperationStatusWindow") ;these are usually file transfer windows
         resetOrigDetect(orig)
         Critical("Off")
@@ -131,12 +134,15 @@ class switchTo {
     {
         totalWindowsClosed := 0
         storeActive := ""
+        prevLength := 0
         ;// we run a loop here that checks itself to ensure that all windows are closed
         ;// as if an explorer window for example contains multiple tabs you will end up with left over windows
+        ;// a window which ignores `WinClose` would spin here forever, so stop once the count stops shrinking & cap the iterations
         loop {
             value := WinGetList(program) ;gets a list of all open windows
-            if value.Length <= 1
+            if value.Length <= 1 || value.Length = prevLength || A_Index > 5
                 break
+            prevLength := value.Length
             totalWindowsClosed := (totalWindowsClosed = 0) ? value.length - 1 : totalWindowsClosed
             for this_value in value {
                 if storeActive != "" && this_value = storeActive
@@ -421,7 +427,7 @@ class switchTo {
                 hide := []
                 for v in list {
                     checkPath := explorer.getPath(v)
-                    checkPath := (SubStr(checkPath, -1, 1) != "\") ? checkPath "\" : ""
+                    checkPath := (SubStr(checkPath, -1, 1) != "\") ? checkPath "\" : checkPath
                     if checkPath == newPath {
                         WinActivate(v)
                         for hwnd in hide {
@@ -591,7 +597,7 @@ class switchTo {
      */
     static PhoneProgs(run := A_AppData "\..\Local\Programs\beeper\Beeper.exe", move?) {
         GroupAdd("phoneStuff", "ahk_exe PhoneExperienceHost.exe")
-        GroupAdd("phoneStuff", "ahk_exe ahk_exe Beeper.exe")
+        GroupAdd("phoneStuff", "ahk_exe Beeper.exe")
         this().__Win("ahk_group phoneStuff", run, "phones")
         if !IsSet(move) || (move != true && !IsObject(move))
             return
@@ -609,7 +615,7 @@ class switchTo {
         if focusURL = true
             highlightBar := !WinExist(browser.Chrome.winTitle) ? true : false
         this().__Win(browser.Chrome.winTitle, "chrome.exe", "chrome")
-        if highlightBar ?? false = true
+        if IsSet(highlightBar) && highlightBar
             SendInput("{F6}")
     }
 
@@ -631,7 +637,8 @@ class switchTo {
                     WinActivate("ahk_group MusicPlayers")
                 else
                     GroupActivate "MusicPlayers", "r"
-                loop {
+                ;// cap the loop — the last-found window can keep resolving to "Default IME"
+                loop 50 {
                     IME := WinGet.Title()
                     if IME != "Default IME" && IME != ""
                         break

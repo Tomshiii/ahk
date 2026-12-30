@@ -7,8 +7,8 @@
  *
  * Derived classes are expected to declare their own `__app` & override the hooks below.
  * @author tomshi
- * @date 2026/12/17
- * @version 1.0.2
+ * @date 2026/12/30
+ * @version 1.0.3
  ***********************************************************************/
 ; { \\ #Includes
 #Include '%A_Appdata%\tomshi\lib'
@@ -127,8 +127,10 @@ class AdobeDict {
     static __resolveLocale(dir) {
         if this.__localeFinal {
             coreLocale := CLSID_Objs.loadProp(this.__app, this.__app "Dict_Locale")
-            if coreLocale != ""
+            if coreLocale != "" {
+                this.__locale := coreLocale
                 return this.__locale
+            }
         }
 
         ;// ask UXP, but not on every call while it's unavailable

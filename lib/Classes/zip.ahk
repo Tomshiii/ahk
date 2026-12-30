@@ -1,8 +1,8 @@
 /************************************************************************
  * @description a class for common zip operations
  * @author tomshi
- * @date 2026/10/16
- * @version 1.0.0
+ * @date 2026/12/30
+ * @version 1.0.1
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -17,19 +17,33 @@ class zip {
      * @param {String} zipPath the path location of a zip folder you wish to unzip
      * @param {String} unzippedPath the path location you wish the contents of the zip folder to get extracted. If this directory does not already exist, it will be created.
      * @param {Boolean} [checkExt=true] whether the function will check if the passed in path has a `zip` extension
-     * @return {Boolean} On success this function will return `true`.
+     * @return {Boolean} On success this function will return `true`, or `false` if nothing had extracted into `unzippedPath` after 30 seconds.
      * @throws {TypeError} If `zipPath` does not have a `.zip` extension.
      */
     static unzip(zipPath, unzippedPath, checkExt := true) {
         SplitPath(zipPath,,, &checkZipPathExt)
         if checkExt && checkZipPathExt != "zip"
             throw TypeError("Requested folder is not a ZIP folder", -2, zipPath)
-        SplitPath(unzippedPath,, &unzippedPathDir)
-        if !DirExist(unzippedPathDir)
-            DirCreate(unzippedPathDir)
+        ;// unzippedPath itself must exist, not its parent, or the Namespace() below
+        ;// comes back empty. DirCreate() creates any missing parent folders too.
+        if !DirExist(unzippedPath)
+            DirCreate(unzippedPath)
         psh := ComObject("Shell.Application")
-        psh.Namespace(unzippedPath).CopyHere(psh.Namespace(zipPath).items, 4|16)
-        return true
+        items      := psh.Namespace(zipPath).Items
+        entryCount := items.Count
+        psh.Namespace(unzippedPath).CopyHere(items, 4|16)
+        if !entryCount ;// an empty archive has nothing to wait for
+            return true
+        ;// CopyHere is asynchronous; poll for an entry so `true` isn't returned before
+        ;// the files actually exist
+        timeout := A_TickCount + 30000
+        Loop {
+            if FileExist(unzippedPath "\*")
+                return true
+            if A_TickCount > timeout
+                return false
+            Sleep 250
+        }
     }
 
     /**

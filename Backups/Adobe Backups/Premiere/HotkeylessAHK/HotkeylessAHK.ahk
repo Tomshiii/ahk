@@ -1,9 +1,9 @@
-﻿/************************************************************************
+/************************************************************************
  * @description my version of the `HotkeylessAHK` file
  * @link https://github.com/sebinside/HotkeylessAHK
  * @author sebinside, tomshi
- * @date 2026/12/25
- * @version 1.1.33
+ * @date 2026/12/30
+ * @version 1.1.34
  ***********************************************************************/
 
 #Requires AutoHotkey v2.0
@@ -199,9 +199,13 @@ class OtherFuncs {
         }
         if selectedTrack = "None" && subMixes = "no"
             return
+        locale_AddTracks := premDict.loc("$$$/Premiere/DLG/AddAVTracksDialog/kResDLGAddAVTracksDialogTitle", "zdictionary_PPRO_{locale}.dat", "Add Tracks")
         SendInput(ksa.prem.addTracks)
-        WinWait("Add Tracks")
-        tracksUIA := UIA.ElementFromHandle("Add Tracks " prem.exeTitle,, false)
+        if !WinWait(locale_AddTracks,, 5) {
+            errorLog(TimeoutError("Timed out waiting for the Add Tracks dialog to open"))
+            return
+        }
+        tracksUIA := UIA.ElementFromHandle(locale_AddTracks " " prem.exeTitle,, false)
         __openEditText(uiaObj, name, value) {
             try {
                 edit := uiaObj.FindElement({Type:50004, Name: name})
@@ -266,7 +270,7 @@ class OtherFuncs {
             }
         } else {
             ;// submixes only: the audio track count never changes, so just wait for the dialog to close
-            WinWaitClose("Add Tracks",, 10)
+            WinWaitClose(locale_AddTracks,, 10)
             return
         }
         sleep 250

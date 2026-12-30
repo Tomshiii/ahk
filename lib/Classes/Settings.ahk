@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to create & interact with `settings.ini`
  * @author tomshi
- * @date 2026/12/17
- * @version 1.5.6
+ * @date 2026/12/30
+ * @version 1.5.7
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -247,6 +247,7 @@ class UserPref {
                 if v = "dark_mode" {
                     dark := this.__checkDark()
                     this.__defineProp(v, "Settings", (dark = "disabled") ? "disabled" : this.__convertToBool(this.__convertToKey(v), "Settings"))
+                    continue
                 }
                 this.__defineProp(v, "Settings", this.__convertToBool(this.__convertToKey(v), "Settings"))
             }

@@ -1,8 +1,8 @@
 /************************************************************************
  * @description
  * @author tomshi
- * @date 2026/11/18
- * @version 1.1.25
+ * @date 2026/12/30
+ * @version 1.1.26
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -239,15 +239,20 @@ class CLSID_Objs {
      * Loads a COM object, deep-clones its data into a plain AHK object, severs the COM connection
      * @param {String} [clsid] the clsid of the object to clone
      * @param {Boolean} [inClass=true] whether to check the value of param `clsid` from within the `CLSID_Objs` class map or not. Defaults to `true`
-     *
+     * @returns {Object | null}
      * */
     static clone(clsid, inClass := true) {
         Critical('On')
-        this.checkCoreFunc()
-        baseObj := this.load(clsid, inClass)
-        clonedObj := this.deepClone(baseObj)
-        baseObj := ""
-        Critical('Off')
+        try {
+            this.checkCoreFunc()
+            baseObj := this.load(clsid, inClass)
+            clonedObj := this.deepClone(baseObj)
+            baseObj := ""
+        } finally {
+            Critical('Off')
+        }
+        if !IsSet(clonedObj)
+            return null
         return clonedObj
     }
 
@@ -262,40 +267,39 @@ class CLSID_Objs {
      */
     static writeProp(clsid, propName, value?, inClass := true, timeout := 5000) {
         Critical('On')
-        this.checkCoreFunc()
-        obj := this.load(clsid, inClass, timeout)
-        if obj = false {
+        try {
+            this.checkCoreFunc()
+            obj := this.load(clsid, inClass, timeout)
+            if obj = false {
+                return false
+            }
+            switch Type(propName), 0 {
+                case "string":
+                    if !IsSet(value) {
+                        obj := ""
+                        throw ValueError("Parameter #2 (value) must be set when propName is a String", -2)
+                    }
+                    try {
+                        obj.%propName% := value
+                    } catch as e {
+                        obj := ""
+                        throw e
+                    }
+                case "map":
+                    try {
+                        for name, val in propName
+                            obj.%name% := val
+                    } catch as e {
+                        obj := ""
+                        throw e
+                    }
+                default: throw TypeError("Incorrect Parameter Type", -2, Type(propName))
+            }
+            obj := ""
+            return true
+        } finally {
             Critical('Off')
-            return false
         }
-        switch Type(propName), 0 {
-            case "string":
-                if !IsSet(value) {
-                    obj := ""
-                    Critical('Off')
-                    throw ValueError("Parameter #2 (value) must be set when propName is a String", -2)
-                }
-                try {
-                    obj.%propName% := value
-                } catch as e {
-                    obj := ""
-                    Critical('Off')
-                    throw e
-                }
-            case "map":
-                try {
-                    for name, val in propName
-                        obj.%name% := val
-                } catch as e {
-                    obj := ""
-                    Critical('Off')
-                    throw e
-                }
-            default: throw TypeError("Incorrect Parameter Type", -2, Type(propName))
-        }
-        obj := ""
-        Critical('Off')
-        return true
     }
 
     /**
@@ -308,38 +312,38 @@ class CLSID_Objs {
      */
     static loadProp(clsid, propName, inClass := true, timeout := 5000) {
         Critical('On')
-        this.checkCoreFunc()
-        obj := this.load(clsid, inClass, timeout)
-        if obj = false {
-            Critical('Off')
-            return false
-        }
-        switch Type(propName), 0 {
-            case "string":
-                try {
-                    val := obj.%propName%
-                } catch as e {
-                    obj := ""
-                    Critical('Off')
-                    throw e
-                }
-            case "array":
-                out := Map()
-                try {
-                    for name in propName {
-                        val := obj.%name%
-                        out[name] := IsObject(val) ? this.deepClone(val) : val
+        try {
+            this.checkCoreFunc()
+            obj := this.load(clsid, inClass, timeout)
+            if obj = false {
+                return false
+            }
+            switch Type(propName), 0 {
+                case "string":
+                    try {
+                        val := obj.%propName%
+                    } catch as e {
+                        obj := ""
+                        throw e
                     }
-                } catch as e {
-                    obj := ""
-                    Critical('Off')
-                    throw e
-                }
-            default: throw TypeError("Incorrect Parameter Type", -2, Type(propName))
+                case "array":
+                    out := Map()
+                    try {
+                        for name in propName {
+                            val := obj.%name%
+                            out[name] := IsObject(val) ? this.deepClone(val) : val
+                        }
+                    } catch as e {
+                        obj := ""
+                        throw e
+                    }
+                default: throw TypeError("Incorrect Parameter Type", -2, Type(propName))
+            }
+            obj := ""
+            return (IsSet(out)) ? out : (IsObject(val) ? this.deepClone(val) : val)
+        } finally {
+            Critical('Off')
         }
-        Critical('Off')
-        obj := ""
-        return (IsSet(out)) ? out : (IsObject(val) ? this.deepClone(val) : val)
     }
 }
 

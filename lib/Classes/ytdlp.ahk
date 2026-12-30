@@ -1,8 +1,8 @@
 /************************************************************************
  * @description a class to contain any ytdlp wrapper functions to allow for cleaner, more expandable code
  * @author tomshi
- * @date 2026/11/05
- * @version 1.2.10
+ * @date 2026/12/30
+ * @version 1.2.11
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -93,6 +93,11 @@ class ytdlp {
             ext := "." A_LoopFileExt
         }
         ffmpeg().reencode_h26x(splitFilePath.dir "\" splitFilePath.NameNoExt ext, ytTitle)
+        ;// only delete the source once the h26x output exists, otherwise a failed ffmpeg would destroy the original
+        if !FileExist(splitFilePath.dir "\" ytTitle ".mp4") {
+            errorLog(TargetError("Reencode failed - output file not found", -1),, true)
+            return false
+        }
         FileDelete(splitFilePath.dir "\" splitFilePath.NameNoExt ext)
     }
 
@@ -151,12 +156,12 @@ class ytdlp {
      * @param {String} [cookies="--cookies-from-browser firefox"] determines whether to pass cookies to various yt-dlp commands. Generally either the default or `""` is recommended. Pulling cookies from chrome can be a lot more challenging
      * @param {Boolean} [playlist=false] determine whether you wish for ytdlp to download the entire playlist (by default any playlist link will automatically download the entire playlist, even if you're within an individual video).
      */
-    download(args, folder, URL, filename := this.defaultFilename, openDirOnFinish := true, postArgs := this.defaultPostProcess, cookies := "--cookies-from-browser firefox", playlist := false) {
+    download(args, folder := "", URL := "", filename := this.defaultFilename, openDirOnFinish := true, postArgs := this.defaultPostProcess, cookies := "--cookies-from-browser firefox", playlist := false) {
         if (Type(args) != "string" || Type(folder) != "string") {
                 ;// throw
                 errorLog(TypeError("Invalid value type passed to function", -1),,, 1)
             }
-        if !IsSet(folder) {
+        if folder = "" {
             dlFolder := RegRead("HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders", "{374DE290-123F-4565-9164-39C4925E467B}", EnvGet("USERPROFILE") "\Downloads")
             if !DirExist(dlFolder "\tomshi")
                 DirCreate(dlFolder "\tomshi")

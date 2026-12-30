@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to contain often used blockinput functions for easier coding.
  * @author tomshi
- * @date 2026/11/26
- * @version 1.4.4
+ * @date 2026/12/30
+ * @version 1.4.5
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -29,7 +29,7 @@ class block {
         if args = "on" || args = "off"
             {
                 block_aware := CLSID_Objs.loadProp("UserSettings", "block_aware")
-                if block_aware = "false"
+                if block_aware = false
                     {
                         alert := MsgBox("
                         (
@@ -38,9 +38,7 @@ class block {
                             Would you like to be alerted of this again in the future?
                         )", "Block Mode Warning", "4 48 4096")
                         if alert = "No" {
-                            UserSettings := CLSID_Objs.load("UserSettings")
-                            UserSettings.block_aware := true
-                            UserSettings := ""
+                            CLSID_Objs.writeProp("UserSettings", "block_aware", true)
                         }
                     }
             }

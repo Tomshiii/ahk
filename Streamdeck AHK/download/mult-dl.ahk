@@ -8,7 +8,7 @@
  * Installs itself (to `%LocalAppData%\Programs\mult-dl`) and keeps its own copies of `yt-dlp`, `deno`, `ffmpeg` & `ffprobe` in `bin\`.
  * Each of those has its own command line that is started once and reused, with its own tab in the console.
  ***********************************************************************/
-global currentVer := "2.0.0-b3"
+global currentVer := "2.0.0-b4"
 A_ScriptName := "mult-dl"
 setupTitle := "Setup - mult-dl" ;// title of the install / uninstall windows
 ;@Ahk2Exe-SetMainIcon E:\Github\ahk\Support Files\Icons\myscript.ico
@@ -1260,33 +1260,44 @@ class multiDL {
             return
         yt := ytdlp()
         yt.doAlert := false
-        added := 0
-        try {
-            this.listURL.Enabled := false
-            for v in StrSplit(text, ",", " `t") {
-                v := Trim(v, '"')
-                if isURL(v) {
-                    this.__addRow(v, yt)
-                    added++
-                }
+        added := 0, pending := []
+        for v in StrSplit(text, ",", " `t") {
+            v := Trim(v, '"')
+            if isURL(v) {
+                this.__addRow(v)
+                pending.Push(this.items[this.items.Length]) ;// hold the item itself, rows can move while the titles are being fetched
+                added++
             }
-        } finally {
-            this.listURL.Enabled := true
         }
         if !added {
             this.g.Alert("Value is not a valid URL string", A_ScriptName)
             return
         }
-        this.__renderList()
+        this.__renderList() ;// the rows go up with their urls, the titles come in behind them
         this.listURL.Value := ""
         this.g.Focus("listURL")
+        this.listURL.Enabled := false ;// `__getTitle` is synchronous, so hold off any further adds until it's done
+        SetTimer(this.__fillTitles.Bind(this, pending, yt), -50)
     }
 
-    /** adds a row showing the video title (falls back to the URL) */
-    __addRow(url, yt) {
-        title := ""
-        try title := Trim(yt.__getTitle(url), " `t`r`n")
-        this.items.Push({title: title != "" ? title : url, url: url, status: this.downloading ? "queued" : "", checked: false})
+    /** fills the titles for the rows `__addListURL` queued. Deferred so the list isn't held up by one oembed lookup per url */
+    __fillTitles(pending, yt) {
+        try {
+            for it in pending {
+                title := ""
+                try title := Trim(yt.__getTitle(it.url), " `t`r`n")
+                if title != "" && it.title = it.url ;// don't step on a title that was renamed while we were fetching
+                    it.title := title
+            }
+        } finally {
+            this.__renderList()
+            this.listURL.Enabled := true
+        }
+    }
+
+    /** adds a row for the url - `__fillTitles` swaps in the video title once it arrives */
+    __addRow(url) {
+        this.items.Push({title: url, url: url, status: this.downloading ? "queued" : "", checked: false})
     }
 
     __cullDirectory(path) => StrLen(path) > 37 ? SubStr(path, 1, 3) ".." SubStr(path, InStr(path, "\",, -1, -1)) : path
@@ -1902,7 +1913,8 @@ class multiDL {
         }
         show(0)
 
-        enc := (useNVENC() = true) ? yt.defaultGPU : yt.defaultCPU
+        static gpu := useNVENC() ;// the probe queries WMI and spawns ffmpeg, and the answer can't change while this script is running
+        enc := (gpu = true) ? yt.defaultGPU : yt.defaultCPU
         ffCmd := Format('ffmpeg -y -nostdin -loglevel error -nostats -progress pipe:1 -i "{1}" {2} -c:a aac -b:a 192k "{3}"', path, enc, temp)
         if this.sh["ffmpeg"].Run(ffCmd, onLine).exitCode = 0 && FileExist(temp) {
             FileMove(temp, path, 1)

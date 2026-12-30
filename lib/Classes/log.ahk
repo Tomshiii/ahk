@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to enable easy file/outputdebug based logging
  * @author tomshi
- * @date 2026/08/13
- * @version 1.1.1
+ * @date 2026/12/30
+ * @version 1.1.2
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -27,22 +27,10 @@ class log {
 
 
     dateTime := Format("{}_{}_{} -- {}:{}:{}.{} : ", A_YYYY, A_Mon, A_DD, A_Hour, A_Min, A_Sec, A_MSec)
-    static dateTime {
-        set => this.dateTime := value
-        get => this
-    }
 
     fileLocation := ptf.Logs "\Other Logs\" Format("{}_{}_{}.txt", A_YYYY, A_Mon, A_DD)
-    static fileLocation {
-        set => this.fileLocation := value
-        get => this
-    }
 
     print := true
-    static print {
-        set => this.print := value
-        get => this
-    }
 
     /**
      * Append an output to the desired location

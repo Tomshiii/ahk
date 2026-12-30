@@ -1,6 +1,6 @@
 /**
  * returns the date of a desired day this week
- * @param {String} [desiredDay=6] the desired day you wish to retrieve the date for (`Sunday` is 1 - `Saturday` is 6)
+ * @param {String} [desiredDay=6] the desired day you wish to retrieve the date for (`Sunday` is 1 - `Saturday` is 7)
  * @param {Integer} [returnNextWeek=true] whether you wish for the function to return next week's date if the desired day in the current week has already passed. If this parameter is set to `false` and the day has already passed, the function will return boolean `false`
  * @returns {String/boolean} returns `yyyy-mm-dd` on success or boolean `false` on failure
  */

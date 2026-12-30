@@ -12,6 +12,7 @@ premNotOpen(&checklist, &logs, &path)
             detect()
             if WinExist("checklist.ahk",, "- Visual Studio Code " browser.vscode.winTitle)
                 ProcessClose(WinGetPID("checklist.ahk",, "- Visual Studio Code " browser.vscode.winTitle))
+            return ""
         }
     checklist := (FileExist(findFile "\_project files\checklist.ini")) ? findFile "\_project files\checklist.ini" : findFile "\checklist.ini"
     SplitPath(checklist,, &chosenDir)

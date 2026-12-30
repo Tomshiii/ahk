@@ -23,7 +23,6 @@
 #Include checklist\premNotOpen.ahk
 #Include checklist\problemDir.ahk
 #Include checklist\trythenDel.ahk
-#Include checklist\timers.ahk
 #Include checklist\log.ahk
 #Include checklist\getPath.ahk
 #Include checklist\haltChecklist.ahk
@@ -35,7 +34,7 @@ startupTray()
 closeWaitUntil() ;checks to see if `waitUntil.ahk` is open and closes it if it is
 
 ;\\CURRENT SCRIPT VERSION\\This is a "script" local version and doesn't relate to the Release Version
-version := "v2.13.2"
+version := "v2.13.3"
 ;todays date
 today := A_YYYY "_" A_MM "_" A_DD
 
@@ -87,7 +86,7 @@ else
         if !IsSet(dashLocation)
             {
                 detect()
-                settings := ["SettingsFile", "checlist_wait"]
+                settings := ["SettingsFile", "checklist_wait"]
                 UserSettings := CLSID_Objs.loadProp("UserSettings", settings)
                 settingsFile := UserSettings["SettingsFile"]
                 checklist_wait := UserSettings["checklist_wait"]

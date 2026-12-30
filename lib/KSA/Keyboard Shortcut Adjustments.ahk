@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to generate variables based off the user's keyboard shortcuts
  * @author tomshi
- * @date 2026/11/12
- * @version 2.2.8
+ * @date 2026/12/30
+ * @version 2.2.9
 ***********************************************************************/
 
 ;{ \\ #Includes
@@ -190,6 +190,7 @@ class KeyShortAdjust {
                 betaString := (isBeta=true) ? " (Beta)" : ""
                 premPrefsDir := A_MyDocuments "\Adobe\Premiere Pro" betaString "\" SubStr(premVer, 2, 2) ".0\Profile-" A_UserName
                 premPrefs := premPrefsDir "\Adobe Premiere Pro" betaString " Prefs"
+                userShortcutFile := ""
                 if FileExist(premPrefs) {
                     try {
                         readXML := loadXML(FileRead(premPrefs))
@@ -197,7 +198,7 @@ class KeyShortAdjust {
                         userShortcutFile := premPrefsDir "\Win\" userShortcutName
                     }
                 }
-                if !FileExist(premPrefs) || (IsSet(userShortcutFile) && !FileExist(userShortcutFile)) {
+                if !FileExist(premPrefs) || !FileExist(userShortcutFile) {
                     errorLog(ValueError("Could not determine Premiere hotkeys for KSA", -1))
                     this.doUnset(appJSON, "Premiere", ns)
                     return
@@ -232,7 +233,7 @@ class KeyShortAdjust {
             case "ae":
                 isBeta := this.__isBeta("ae")
                 backupVer := IniRead(this.settingsINI, "Adjust", "aeVer", "v" ae.minVer)
-                try aeVer := (IsSet(UserSettings)) ? UserSettings.premVer : backupVer
+                try aeVer := (IsSet(UserSettings)) ? UserSettings.aeVer : backupVer
                 catch {
                     aeVer := backupVer
                 }

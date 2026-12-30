@@ -32,6 +32,7 @@ closeWaitUntil()
 }
 
 checklistGUI.OnEvent("Close", ExitFunc.Bind(""))
+OnExit(ExitFunc)
 
 /**
  * This function determines what the script will do if it's forced to exit - ie. a second instance is forced open

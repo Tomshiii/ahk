@@ -4,8 +4,8 @@
  * Functions are not guaranteed to work correctly on previous versions of Premiere. I make an effort to backport as much as I can, but as I only use one version of premiere I am unlikely to catch little niche issues. Please see the version number below to know which version of Premiere I am currently using for testing.
  * @premVer 27.0.1
  * @author tomshi
- * @date 2026/12/27
- * @version 2.8.9
+ * @date 2026/12/30
+ * @version 2.8.10
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -1348,7 +1348,7 @@ class Prem extends AdobeRemoteUXP {
             return
         }
         MouseMove(carx-5, cary+5)
-        SendInput(item)
+        SendText(item)
         sleep 50
         MouseMove(0, (32.5*(folderDepth+1)), 1, "R")
         SendInput("{Click Down}")
@@ -1415,11 +1415,9 @@ class Prem extends AdobeRemoteUXP {
             MouseMove(x, y, 0)
             SendInput("{LButton}")
             MouseMove(mousePos.x, mousePos.y, 0)
-            block.Off()
             return
-        } catch as e {
+        } finally {
             block.Off()
-            return
         }
     }
 
@@ -1647,7 +1645,7 @@ class Prem extends AdobeRemoteUXP {
                             loadPrem.didWiggle := A_TickCount
                             SetTimer((*) => (loadPrem.didWiggle := false), -2000)
                         } catch as e {
-                            errorLog("failed to interact with Premiere ComObject", -1)
+                            errorLog(TargetError("failed to interact with Premiere ComObject", -1))
                         }
                     }
                     this.__focusTimeline(premUIA)
@@ -1961,7 +1959,7 @@ class Prem extends AdobeRemoteUXP {
             return
 
         needsTimelineFocus := false
-		title := WinGet.Title()
+        title := WinGet.Title()
         descernTitle := (title = "") ? true : false
         currTimelineStatus := this.timelineFocusStatus()
         if currTimelineStatus == null
@@ -1988,7 +1986,7 @@ class Prem extends AdobeRemoteUXP {
         }
 
         ;// logic to determine whether to send the fail hotkey and alert the user, or continue as expected
-		if (descernTitle || currTimelineStatus != 1) && title != gainTitle {
+        if (descernTitle || currTimelineStatus != 1) && title != gainTitle {
             textStatus := this.isToolSelected("textTool", premUIA)
             if textStatus == null {
                 ih.Stop(), star_ih.Stop()
@@ -2014,7 +2012,7 @@ class Prem extends AdobeRemoteUXP {
                     SendInput(sendOnFail star_ih.Input)
                     return
             }
-		} else if !checkSelected && title != gainTitle {
+        } else if !checkSelected && title != gainTitle {
             ih.Stop(), star_ih.Stop()
             errorLog(TargetError("No clip selected. Cancelling"),, {time: 2000})
             return
@@ -2080,7 +2078,7 @@ class Prem extends AdobeRemoteUXP {
      * @param {ComObj} [UIAobj=unset] paramater to pass in an already set prem UIA object. If not set `initialise()` will be called
      * @returns {true | null}
      */
-	static __focusTimeline(uiaObj?) {
+    static __focusTimeline(uiaObj?) {
         __uiaMethod(uiaObj?) {
             try {
                 if !t := premUIA_Values.getLivePanel('timelineWindow', uiaObj?)
@@ -2106,13 +2104,13 @@ class Prem extends AdobeRemoteUXP {
         focusStatus := this.timelineFocusStatus()
         if focusStatus == null
             return null
-		if focusStatus !== false
+        if focusStatus !== false
             return true
         sleep 1
         SendEvent(KSA.prem.timelineWindow)
         sleep 25
         return true
-	}
+    }
 
     /** helper function for `mouseDrag()` to help avoid rapid activations from holding down `LButton` */
     static __lbRelease(owner) {
@@ -2708,28 +2706,28 @@ class Prem extends AdobeRemoteUXP {
      * @param {Boolean} tools whether you wish to have tooltips appear informing the user about timeline values
      * @returns {Boolean} if the timeline cannot be determined, returns `false`. Else returns `true`
      */
-	static __setTimelineValues(tools := true) {
-		if !this.__checkTimelineValues() {
-			if !this.getTimeline(tools)
-				return false
-		}
-		return true
-	}
+    static __setTimelineValues(tools := true) {
+        if !this.__checkTimelineValues() {
+        if !this.getTimeline(tools)
+        return false
+        }
+        return true
+    }
 
     /**
      * This function checks if the mouse is outside the bounds of the timeline.
      * This code should work regardless of where you have the timeline (unless you make your timeline comically small, then you may encounter issues)
      * @returns {Boolean} if the cursor is **not** within the timeline (or timeline coords haven't been set), returns `false`. Else returns `true`
      */
-	static __checkCoords(coordObj) {
+    static __checkCoords(coordObj) {
         if !this.__setTimelineValues(false) {
             return false
         }
         coord.s()
-		if ((coordObj.x > this.timelineXValue) || (coordObj.x < this.timelineXControl) || (coordObj.y < this.timelineYValue) || (coordObj.y > this.timelineYControl))
-			return false
-		return true
-	}
+        if ((coordObj.x > this.timelineXValue) || (coordObj.x < this.timelineXControl) || (coordObj.y < this.timelineYValue) || (coordObj.y > this.timelineYControl))
+            return false
+        return true
+    }
 
     /**
      * Returns the name of the panel the cursor is currently within using `UIA`
@@ -2827,7 +2825,7 @@ class Prem extends AdobeRemoteUXP {
     static accelScroll(altAmount := 2, scrollAmount := 5) {
         SetStoreCapsLockMode(true)
         if !this.__setTimelineValues()
-			return
+            return
         if !origMouse := obj.MousePos()
             return
         withinTimeline := this.__checkCoords(origMouse)
@@ -2918,7 +2916,7 @@ class Prem extends AdobeRemoteUXP {
         coordObj := (IsSet(coordObj) && coordObj.HasOwnProp("x1") && coordObj.HasOwnProp("x2") && coordObj.HasOwnProp("y1") && coordObj.HasOwnProp("y2")) ? coordObj : {x1: this.timelineXValue, y1: this.timelineYControl-3, x2: this.timelineXControl, y2: this.timelineYControl-3}
         search := this.__getPixelRegion(playheadCol, coordObj.x1, coordObj.y1, coordObj.x2, coordObj.y2,,, &pixX, &pixY)
         if search.found = true
-			return {x: pixX, y: pixY}
+            return {x: pixX, y: pixY}
         return false
     }
 
@@ -2927,27 +2925,27 @@ class Prem extends AdobeRemoteUXP {
      */
     static thumbScroll() {
         storeHotkey := A_ThisHotkey
-		if !origMouse := obj.MousePos()
+        if !origMouse := obj.MousePos()
             return
         block.On()
         ;// set coord mode and grab the cursor position
-		coord.s()
+        coord.s()
         originalSpeed := this.scrollSpeed
         ;// checks to see whether the timeline position has been located
         if !this.__setTimelineValues() {
             block.Off()
             keys.allWait()
-			return
+            return
         }
-		;// checks the coordinates of the mouse against the coordinates of the timeline to ensure the function
-		;// only continues if the cursor is within the timeline
-		if !this.__checkCoords(origMouse) {
+        ;// checks the coordinates of the mouse against the coordinates of the timeline to ensure the function
+        ;// only continues if the cursor is within the timeline
+        if !this.__checkCoords(origMouse) {
             block.Off()
             keys.allWait()
-			return
+            return
         }
         ;// check whether the timeline is already in focus & focuses it if it isn't
-		this.__focusTimeline()
+        this.__focusTimeline()
         ;// determines the position of the playhead
         if !playhead := this.searchPlayhead({x1: this.timelineXValue, y1: origMouse.y, x2: this.timelineXControl, y2: origMouse.y}) {
             block.Off()
@@ -2965,7 +2963,7 @@ class Prem extends AdobeRemoteUXP {
         }
         PremHotkeys.__HotkeySetThumbScroll(["Shift", "Ctrl"])
         while GetKeyState(storeHotkey, "P") {
-            if !getpos := obj.MousePos() || !this.__checkCoords(getpos)
+            if !(getpos := obj.MousePos()) || !this.__checkCoords(getpos)
                 break
             MouseMove(this.scrollSpeed, 0,, "R")
             sleep 50
@@ -3101,24 +3099,24 @@ class Prem extends AdobeRemoteUXP {
             return
         }
 
-		clipFxName   := SubStr(this.windowLocale_clipFXTitle,  1, InStr(this.windowLocale_clipFXTitle,  " -") ? InStr(this.windowLocale_clipFXTitle,  " -") - 1 : StrLen(this.windowLocale_clipFXTitle))
+        clipFxName   := SubStr(this.windowLocale_clipFXTitle,  1, InStr(this.windowLocale_clipFXTitle,  " -") ? InStr(this.windowLocale_clipFXTitle,  " -") - 1 : StrLen(this.windowLocale_clipFXTitle))
         trackFxName  := SubStr(this.windowLocale_trackFXTitle, 1, InStr(this.windowLocale_trackFXTitle, " -") ? InStr(this.windowLocale_trackFXTitle, " -") - 1 : StrLen(this.windowLocale_trackFXTitle))
         windows := Map(clipFxName, true, trackFxName, true)
-		activeWin := WinGet.Title()
-		inList := false
-		for k, v in windows {
-			if InStr(activeWin, k)
-				inList := true
-		}
-		coord.s()
+        activeWin := WinGet.Title()
+        inList := false
+        for k, v in windows {
+            if InStr(activeWin, k)
+                inList := true
+        }
+        coord.s()
         mousePos := obj.MousePos(), winObj := obj.WinPos(activeWin)
-		if !mousePos || !winObj
+        if !mousePos || !winObj
             return
         (inList = true && WinGet.Title() == activeWin) ? SendEvent("{Click " ((winObj.x+winObj.width)-19) A_Space winObj.y+16 "}") : (SendInput(onFailure), Exit())
-		MouseMove(mousePos.x, mousePos.y)
-		sleep 200
-		this.__focusTimeline()
-	}
+        MouseMove(mousePos.x, mousePos.y)
+        sleep 200
+        this.__focusTimeline()
+    }
 
     /**
      * Premiere loves to spit stupid warning boxes at you, especially if it has even the smallest issue trying to playback audio. This function will detect that window and automatically click the x button to close the window. This is especially necessary when using other functions of mine like those in `Premiere_RightClick.ahk` as the error window messes with the active window and may confuse those scripts
@@ -3131,7 +3129,8 @@ class Prem extends AdobeRemoteUXP {
         ;// we have to do a few checks
         ;// can't drag panels unless we check `LButton` state & in premiere v25.3 the function sometimes causes the mouse to shoot near
         ;// the program monitor unless we check the state of ctrl/alt
-        if (!hwnd := WinExist(window) || GetKeyState("LButton", "P")) || (GetKeyState("LCtrl", "P") || GetKeyState("LAlt", "P"))
+        hwnd := WinExist(window)
+        if !hwnd || GetKeyState("LButton", "P") || GetKeyState("LCtrl", "P") || GetKeyState("LAlt", "P")
             return
 
         block.On()
@@ -3256,7 +3255,6 @@ class Prem extends AdobeRemoteUXP {
         getTitle := WinGet.PremName()
         try activeWin := WinGet.Title()
         if !IsSet(activeWin) || activeWin != getTitle.winTitle {
-            if !InStr(A_ThisHotkey, "&")
             blocker.Off()
             return
         }
@@ -3281,7 +3279,7 @@ class Prem extends AdobeRemoteUXP {
         if specificFile != false && specificFile != "" {
             getName := this.__remoteUXP("properties/getSourceMonitorName")
             sourceMonFile := SubStr(specificFile, (pos := instr(specificFile, "/",, -1) || pos := instr(specificFile, "\",, -1)) ? pos+1 : 1)
-            if getName != specificFile {
+            if getName != sourceMonFile {
                 __exit() {
                     errorLog(TargetError("The requested file: " sourceMonFile "`ncould not be found or could not be loaded into the source monitor.", -1),, true)
                     blocker.Off()
@@ -3547,12 +3545,12 @@ class Prem extends AdobeRemoteUXP {
 $!WheelUp::
 $!WheelDown::
 {
-	if prem.blockWheel ;// only works if this hotkey and activation hotkey are within the same script
+    if prem.blockWheel ;// only works if this hotkey and activation hotkey are within the same script
         return
-	hot := getHotkeysArr()
-	key := GetKeyName(hot[-1])
-	if key = "WheelUp" || key = "WheelDown"
-		try SendInput("{LAlt Down}{" GetKeyName(hot[-1]) "}")
+    hot := getHotkeysArr()
+    key := GetKeyName(hot[-1])
+    if key = "WheelUp" || key = "WheelDown"
+    try SendInput("{LAlt Down}{" GetKeyName(hot[-1]) "}")
 }
 ```
      * @param {Boolean} [capsLockDisable=true] (if the user does *NOT* use <kbd>CapsLock</kbd> to activate this function, they should set this value to `false`) because I use capslock as the activation key (and also have it set to "AlwaysOff"), ahk is a bit quirky and will sometimes just not reset that even if I use `SetStoreCapsLockMode(true)` - so setting this parameter to `true` will cause the function to manually call `SetCapsLockState('AlwaysOff')` at the end of its logic
@@ -3581,7 +3579,7 @@ $!WheelDown::
         if !this.__setTimelineValues() {
             __resetCaps(storeHotkey, capslockState)
             this.blockWheel := false
-			return
+            return
         }
         focusStatus := this.timelineFocusStatus()
         if focusStatus == null {
@@ -4414,11 +4412,11 @@ $!WheelDown::
     }
 
     /**
-	 * Set internal colour variables based on the version of Premiere Pro the user currently has set within `settingsGUI()`
-	 * @param {String} UI which UI version should be used. Currently accepts `Spectrum`
+    * Set internal colour variables based on the version of Premiere Pro the user currently has set within `settingsGUI()`
+    * @param {String} UI which UI version should be used. Currently accepts `Spectrum`
      * @param {String} theme which theme the user wishes to use. Currently accepts `darkest`
-	 */
-	static __setTimelineCol(UI, theme) {
+    */
+    static __setTimelineCol(UI, theme) {
         switch this.UI {
             case "Spectrum":
                 switch this.theme, false {
@@ -4450,16 +4448,16 @@ $!WheelDown::
             notifyExt.showIfNotExist("timelineThemeNotSet",, '``timelineColours {`` does not have values set for the requested theme: ' this.theme '. Reverting to "' this.defaultTheme '" theme which can be set in ``settingsGUI()``.', 'C:\Windows\System32\imageres.dll|icon94',,, 'theme=Dark dur=6 bdr=Red show=Fade@250 hide=Fade@250 maxW=400')
             return
         }
-		for k, v in timelineColours.%UI%.%ver%.%this.theme% {
-			if Mod(A_Index, 2) != 0
-				continue
-			; varName := timelineColours.%UI%.%this.theme%[k-1]
+        for k, v in timelineColours.%UI%.%ver%.%this.theme% {
+            if Mod(A_Index, 2) != 0
+                continue
+            ; varName := timelineColours.%UI%.%this.theme%[k-1]
             timelineColArr.Push(Format("0x{:x}", v))
             timelineCol.Set(Format("0x{:x}", v), true)
-		}
+        }
         this.timelineCols   := timelineCol
         this.timelineColArr := timelineColArr
-	}
+    }
 
     /**
      * A function to disable all muted or solo'd tracks. If `muteOrSolo` is set to `mute`, `PremiereRemote` will be used to toggle mute states, else `UIA` will be used.
@@ -4476,7 +4474,7 @@ $!WheelDown::
 
         SetDefaultMouseSpeed(0)
         if !this.__setTimelineValues()
-			return
+            return
 
         getKeys := getHotkeysArr()
         if IsInteger(GetKeyName(getKeys[-1]))
@@ -4490,7 +4488,7 @@ $!WheelDown::
         if !timeline := premUIA_Values.getLivePanel("timelineWindow")
             return
 
-	    tracks := timeline.FindAll({Type: 50000, Name: ((muteOrSolo = "solo") ? this.buttLocale_SoloTrack : this.buttLocale_MuteTrack)})
+        tracks := timeline.FindAll({Type: 50000, Name: ((muteOrSolo = "solo") ? this.buttLocale_SoloTrack : this.buttLocale_MuteTrack)})
         for i, v in tracks {
             if v.state != 8
                 continue
@@ -4592,7 +4590,7 @@ $!WheelDown::
         if !WinActive(this.winTitle) ;// this is here in the event the user calls this func from `HotkeylessAHK` - otherwise it'll throw an error if prem isn't active
             return
         if !this.__setTimelineValues()
-			return
+            return
         this.__focusTimeline()
         SendInput(ksa.prem.togDupeFrameMarkers)
     }
@@ -4608,7 +4606,7 @@ $!WheelDown::
         if !WinActive(this.winTitle) ;// this is here in the event the user calls this func from `HotkeylessAHK` - otherwise it'll throw an error if prem isn't active
             return
         if !this.__setTimelineValues()
-			return
+            return
         if !premUIA := premUIA_Values.initialise()
             return
         if premUIA_Values.__isUiaElementActive("projectsWindow", premUIA) {
@@ -5528,7 +5526,7 @@ $!WheelDown::
      */
     static selectAllClipsAtCursor(incAudio := true, incVideo := true) {
         if !ogKeys := keys.allWait() {
-            errorLog("Failed to determine the hotkey", -1)
+            errorLog(TargetError("Failed to determine the hotkey", -1))
             return
         }
         blocker := block_ext()
@@ -5605,12 +5603,12 @@ $!WheelDown::
         try this.uxpIcon.destroy()
         try SetTimer(this.__checkRemote.Bind(this), 0)
         try SetTimer(this.__checkRemoteUXP.Bind(this), 0)
-		try WinEvent.Stop('Exist', this.windowLocale_SaveProj A_Space this.exeTitle)
+        try WinEvent.Stop('Exist', this.windowLocale_SaveProj A_Space this.exeTitle)
         try WinEvent.Stop('Close', this.windowLocale_SaveProj A_Space this.exeTitle)
         try WinEvent.Stop("Show", this.exeTitle " Clip Fx Editor")
         try WinEvent.Stop("Close", this.exeTitle " Clip Fx Editor")
         try WinEvent.Stop("Close", this.exeTitle)
-	}
+    }
 
     ;//! *** ===============================================
 

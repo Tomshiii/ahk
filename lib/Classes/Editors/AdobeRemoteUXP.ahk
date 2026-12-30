@@ -7,8 +7,8 @@
  *
  * Derived classes are expected to declare their own `portUXP`, `remoteDirUXP`, `indexFileUXP`, `winTitle` & `remoteActiveUXP`
  * @author tomshi
- * @date 2026/11/20
- * @version 1.0.3
+ * @date 2026/12/30
+ * @version 1.0.4
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -458,6 +458,8 @@ class AdobeRemoteUXP {
 
                     return (isBool(sanitiseResp) ? checkBool(sanitiseResp) : sanitiseResp)
                 }
+            ;// nothing matched (ie. an empty response) -- `null` is the "nothing was returned" signal callers check for
+            default: return null
         }
     }
 }

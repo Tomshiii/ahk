@@ -7,7 +7,7 @@
 ignorelist := Mip("checklist.ahk", 1, "launcher.ahk", 1, "UIA.ahk", 1, "keypress-osd.exe", 1)
 
 ;// manually add any
-ignorelist.Set(ptf.StreamDeckAHK "\Move project.ahk", 1)
+ignorelist.Set("Move project.ahk", 1)
 
 ;// loop add some dirs
 loop files ptf.StreamDeckAHK "\download\*.ahk", "F"

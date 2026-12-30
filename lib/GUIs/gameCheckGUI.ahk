@@ -34,7 +34,7 @@ class gameCheckGUI extends tomshiBasic {
         this.Add("Text", "xs ys+25 Section", "Process Name: ")
         this.gameProcess := this.Add("Edit", "xs+120 ys-5 r1 -WantReturn vgameProcess w300", "ahk_exe " this.process)
 
-        addButton := this.Add("Button", "xs+187 ys+30 Section", "add to ``gameCheck.ahk``").OnEvent("Click", this.__addButton_Click.Bind(this, this.gameTitle.Text, this.gameProcess.Text))
+        addButton := this.Add("Button", "xs+187 ys+30 Section", "add to ``gameCheck.ahk``").OnEvent("Click", this.__addButton_Click.Bind(this))
         cancelButton := this.Add("Button", "xs+175 ys", "cancel").OnEvent("Click", this.__cancelButton_Click.Bind(this))
     }
 
@@ -47,7 +47,9 @@ class gameCheckGUI extends tomshiBasic {
                 MsgBox("``Game List.ahk`` not found in the proper directory")
                 this.Hide()
                 this.__settingsGUIontop()
+                return false
             }
+        return true
     }
 
     /**
@@ -109,14 +111,13 @@ class gameCheckGUI extends tomshiBasic {
     /**
      * This function handles the logic behind the add button
      * @param {any} version is the version number that gets passed into the class
-     * @param {any} titleVal is the original title name that gets passed into the class
-     * @param {any} procVal is the process name that gets passed into the class
      */
-    __addButton_Click(titleVal, procVal, *) {
+    __addButton_Click(*) {
         titleVal := this.gameTitle.Value
         procVal := this.gameProcess.Value
 
-        this.__checkGameList()
+        if !this.__checkGameList()
+            return
         readGameCheck := FileRead(ptf["Game List"])
         ;//! what to search for
         listFormat := Format('{} {}', titleVal, procVal)

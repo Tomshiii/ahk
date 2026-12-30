@@ -1,8 +1,8 @@
 /************************************************************************
  * @description a collection of commands to interact with docker
  * @author tomshi
- * @date 2026/11/14
- * @version 1.0.2
+ * @date 2026/12/30
+ * @version 1.0.3
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -27,7 +27,7 @@ class docker {
     }
 
     /** @returns {Boolean} */
-    static isRunning() => (InStr(this.__DockerGet("/_ping"), "200 OK") > 0)
+    static isRunning() => (InStr(this.__dockerRequest("GET", "/_ping"), "200 OK") > 0)
 
     /**
      * Determines if a given container/service is running
@@ -37,7 +37,7 @@ class docker {
      */
     static isContainerRunning(project, service) {
         filters := '{"label":["com.docker.compose.project=' project '","com.docker.compose.service=' service '"]}'
-        resp := this.__DockerGet("/containers/json?filters=" this.__UriEncode(filters))
+        resp := this.__dockerRequest("GET", "/containers/json?filters=" this.__UriEncode(filters))
         return (InStr(resp, '"Id"') > 0)
     }
 
@@ -80,29 +80,6 @@ class docker {
         return ok
     }
 
-    /** AI generated function to interact with the docker named pipe */
-    static __DockerGet(path) {
-        for pipe in ["\\.\pipe\docker_engine", "\\.\pipe\dockerDesktopLinuxEngine"] {
-            h := DllCall("CreateFileW", "str", pipe, "uint", 0xC0000000  ; GENERIC_READ|WRITE
-                , "uint", 0, "ptr", 0, "uint", 3, "uint", 0, "ptr", 0, "ptr")  ; OPEN_EXISTING
-            if (h = -1)
-                continue
-
-            req := "GET " path " HTTP/1.0`r`nHost: docker`r`n`r`n"
-            buf := Buffer(StrPut(req, "UTF-8") - 1)
-            StrPut(req, buf, "UTF-8")
-            DllCall("WriteFile", "ptr", h, "ptr", buf, "uint", buf.Size, "uint*", &written := 0, "ptr", 0)
-
-            resp := ""
-            chunk := Buffer(65536)
-            while DllCall("ReadFile", "ptr", h, "ptr", chunk, "uint", 65536, "uint*", &n := 0, "ptr", 0) && n
-                resp .= StrGet(chunk, n, "UTF-8")
-
-            DllCall("CloseHandle", "ptr", h)
-            return resp
-        }
-        return ""
-    }
 
     /** AI generated function to interact with the docker named pipe to make a request */
     static __dockerRequest(method, path) {

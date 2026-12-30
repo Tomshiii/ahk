@@ -2,8 +2,8 @@
  * @description a class to contain often used functions relating to keys
  * @file key.ahk
  * @author tomshi
- * @date 2026/12/01
- * @version 1.2.1
+ * @date 2026/12/30
+ * @version 1.2.2
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -141,9 +141,7 @@ class keys {
         }
         getKeys := getHotkeysArr()
         for i, v in getKeys {
-            if A_Index > getKeys.Length
-                break
-            currentIndex := (getKeys.Length+1)-A_Index
+            currentIndex := (getKeys.Length+1)-i
             if (currentIndex) < which
                 break
             try keyState := (GetKeyState(getKeys[currentIndex], "P")) ? true : false

@@ -1,8 +1,8 @@
 /************************************************************************
  * @description Speed up interactions with slack.
  * @author tomshi
- * @date 2026/11/26
- * @version 1.3.2
+ * @date 2026/12/30
+ * @version 1.3.3
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -59,7 +59,7 @@ class Slack {
      * Closes the current thread if the user is within one, or cancels the current action (ie. editing a message), else does nothing.
      * @returns {Boolean}
      */
-    static exitThread(sendHotkey := false) {
+    static exitThread() {
         if !currentTitle := WinGet.Title()
             return false
         try slackEl := UIA.ElementFromHandle(currentTitle A_Space this.exeTitle,, false)

@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to contain a library of functions that interact with windows and gain information.
  * @author tomshi
- * @date 2026/12/24
- * @version 1.8.2
+ * @date 2026/12/30
+ * @version 1.8.3
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -15,7 +15,6 @@
 #Include Classes\Mip.ahk
 #Include Classes\Editors\Premiere.ahk
 #Include Classes\null.ahk
-#Include Functions\detect.ahk
 ; }
 
 class WinGet {
@@ -25,7 +24,7 @@ class WinGet {
         for k, v in this.explorerIgnoreMap {
             ignoreText .= "ahk_class " k "|"
         }
-        this.ignoreExplorerRegex := ignoreText
+        this.ignoreExplorerRegex := RTrim(ignoreText, "|")
     }
     static UserSettings {
         get {
@@ -56,7 +55,6 @@ class WinGet {
     __Monitor(x, y)
     {
         numberofMonitors := SysGet(80)
-        static attempt := 0
         loop numberofMonitors {
             try {
                 MonitorGet(A_Index, &left, &Top, &Right, &Bottom)
@@ -102,7 +100,8 @@ class WinGet {
                     return false
                 }
                 ;// if the window is overlapping multiple monitors, fullscreen it first then try again so it is only on the one monitor
-                if !winget.isFullscreen(&testWin, title)
+                fullscreen := winget.isFullscreen(&testWin, title)
+                if !fullscreen || fullscreen == null
                     {
                         WinMaximize(title,, "Editing Checklist -")
                         continue
@@ -110,6 +109,8 @@ class WinGet {
             }
             break
         }
+        if !IsObject(monObj)
+            return false
         return {monitor: monObj.monitor, left: monObj.left, right: monObj.right, top:monObj.top, bottom: monObj.bottom}
     }
 
@@ -200,7 +201,7 @@ class WinGet {
      * @param {String} which which program the user is attempting to find the name of. Must be either `AE` or `Premiere`
      * @returns {String} the YYYY of the currently open adobe program
      */
-    __determineAdobeYear(progCheck, which, UserSettings) {
+    __determineAdobeYear(progCheck, which) {
         try {
             ;// attempt to pull the year from the title
             if InStr(SubStr(progCheck, 1, 27), "(Beta)",, 1, 1) {
@@ -239,7 +240,7 @@ class WinGet {
      * @param {VarRef} saveCheck
      * @param {Boolean} [ttips=true]
      */
-    __AdobeName(which, &progCheck?, &titleCheck?, &saveCheck?, ttips := true, UserSettings := "") {
+    __AdobeName(which, &progCheck?, &titleCheck?, &saveCheck?, ttips := true) {
         if (which != "AE" && which != "Premiere") {
             ;// throw
             errorLog(ValueError("Incorrect Parameter (#1) Passed to function", -1, which), "Parameter must be 'AE' or 'Premiere'",, 1)
@@ -251,7 +252,7 @@ class WinGet {
             if !WinExist(editors.%which%.winTitle) && !WinExist(__getClass(which))
                 return {winTitle: false, titleCheck: null, saveCheck: null}
             progCheck := this.__determineAdobeTitle(which)
-            adobeYear := this.__determineAdobeYear(progCheck, which, UserSettings)
+            adobeYear := this.__determineAdobeYear(progCheck, which)
             switch which {
                 ;// we add the " -" to accomodate a window that is literally just called "Adobe -- [Year]"
                 case "AE":       title := "Adobe After Effects " adobeYear " -"
@@ -286,7 +287,7 @@ class WinGet {
      * ```
      */
     static PremName(&premCheck?, &titleCheck?, &saveCheck?, ttips := true) {
-        premiere := this().__AdobeName("Premiere", &premCheck?, &titleCheck?, &saveCheck?, ttips, this.UserSettings)
+        premiere := this().__AdobeName("Premiere", &premCheck?, &titleCheck?, &saveCheck?, ttips)
         if !premiere.winTitle
             return false
         return {winTitle: premiere.winTitle, titleCheck: premiere.titleCheck, saveCheck: premiere.saveCheck}
@@ -335,10 +336,12 @@ class WinGet {
             errorLog(UnsetError("``ptf.comms`` folder not found in Premiere title", -1, path.dir),, 1)
             return false
         }
+        ;// premCheck is unset when only after effects is open, so fall back to the ae title
+        title := IsSet(premCheck) ? premCheck : aeCheck
         return ClientName := SubStr(
-            premCheck,                                                      ;// string
-            start := (InStr(premCheck, ptf.comms) + StrLen(ptf.comms) + 1), ;// starting pos
-            InStr(premCheck, "\",, start, 1) - start                        ;// length
+            title,                                                          ;// string
+            start := (InStr(title, ptf.comms) + StrLen(ptf.comms) + 1),     ;// starting pos
+            InStr(title, "\",, start, 1) - start                            ;// length
         )
     }
 
@@ -378,8 +381,8 @@ class WinGet {
         }
         ;// string manipulation to get the path
         ;// getting the path
-        entirePath := SubStr(name							;// string
-            , dashLocation := InStr(Name, "-") + 2			;// start location
+        entirePath := SubStr(name                           ;// string
+            , dashLocation := InStr(Name, "-") + 2          ;// start location
             , StrLen(Name) - dashLocation)                  ;// length
         ;// splitting the path
         path := obj.SplitPath(entirePath)
@@ -394,7 +397,7 @@ class WinGet {
     static PID(winTitle := "A", winText?, excludeTitle?, excludeText?)
     {
         try {
-            return WinGetPID(winTitle, winText, excludeText, excludeText)
+            return WinGetPID(winTitle, winText, excludeTitle, excludeText)
         } catch {
             errorLog(TargetError("Couldn't grab information about the active window", -1))
             return false
@@ -460,21 +463,21 @@ class WinGet {
     }
 
     /**
-	 * Probes whether the window's UI thread is actually pumping messages right now by sending it a `WM_NULL` message with a timeout (`SMTO_ABORTIFHUNG`).
-	 * @param {Integer} hwnd
-	 * @param {Integer} [timeout=100] ms to wait for a reply
-	 * @returns {Boolean} `true` if the window answered within `timeout`
-	 */
+    * Probes whether the window's UI thread is actually pumping messages right now by sending it a `WM_NULL` message with a timeout (`SMTO_ABORTIFHUNG`).
+    * @param {Integer} hwnd
+    * @param {Integer} [timeout=100] ms to wait for a reply
+    * @returns {Boolean} `true` if the window answered within `timeout`
+    */
     static isResponsive(hwnd, timeout := 100) {
         return DllCall("User32\SendMessageTimeoutW", "Ptr", hwnd, "UInt", 0, "Ptr", 0, "Ptr", 0
             , "UInt", 0x2, "UInt", timeout, "Ptr*", &r := 0)  ; SMTO_ABORTIFHUNG
     }
 
     /**
-	 * Windows' own "not responding" detection. Only trips after ~5s of no message pumping, but returns instantly and never blocks
-	 * @param {Integer} hwnd
-	 * @returns {Boolean} `true` if windows considers the window hung
-	 */
+    * Windows' own "not responding" detection. Only trips after ~5s of no message pumping, but returns instantly and never blocks
+    * @param {Integer} hwnd
+    * @returns {Boolean} `true` if windows considers the window hung
+    */
     static isHung(hwnd) => DllCall("User32\IsHungAppWindow", "Ptr", hwnd)
 
     /**

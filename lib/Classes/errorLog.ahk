@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to help debug errors by offering an easy solution to log any errors as they come in.
  * @author tomshi
- * @date 2026/12/06
- * @version 2.2.4
+ * @date 2026/12/30
+ * @version 2.2.5
  ***********************************************************************/
 ; { \\ #Includes
 #Include "%A_Appdata%\tomshi\lib"
@@ -125,18 +125,16 @@ class errorLog extends log {
     __firstError() {
         Critical()
         try {
-            ;These values can be found at the following link (and the other appropriate tabs) - https://docs.microsoft.com/en-gb/windows/win32/cimwin32prov/win32-process
-            ;// get OS name
-            For Process in ComObjGet("winmgmts:").ExecQuery("SELECT * FROM Win32_Process")
-                OSNameResult := Process.OSName
-            removePathPos := InStr(OSNameResult, "|",,, 1)
-            OSName := (removePathPos != 0) ? SubStr(OSNameResult, 1, removePathPos - 1) : OSNameResult
-
-            ;// get OS architecture & remaining free ram
+            ;These values can be found at the following link (and the other appropriate tabs) - https://docs.microsoft.com/en-gb/windows/win32/cimwin32prov/win32-operatingsystem
+            ;// get OS name, architecture & remaining free ram
             For OperatingSystem in ComObjGet("winmgmts:").ExecQuery("SELECT * FROM Win32_OperatingSystem") {
+                OSName    := OperatingSystem.Caption
                 OSArch    := OperatingSystem.OSArchitecture
                 Response2 := OperatingSystem.FreePhysicalMemory / "1048576"
             }
+            removePathPos := InStr(OSName, "|",,, 1)
+            OSName := (removePathPos != 0) ? SubStr(OSName, 1, removePathPos - 1) : OSName
+
             ;// get CPU
             For Processor in ComObjGet("winmgmts:").ExecQuery("SELECT * FROM Win32_Processor")
                 CPU := Processor.Name
@@ -194,6 +192,9 @@ class errorLog extends log {
             ))
             ;// reset formatting
             this.logger := log(Format("{}:{}:{}.{} ", A_Hour, A_Min, A_Sec, A_MSec),, this.logLocation)
+        } catch as e {
+            ;//! do NOT call errorLog() here - if the log file still doesn't exist, __logError() would call __firstError() again and recurse
+            try this.logger.append("Failed to generate the initial error log header: " e.Message "`n`tFile: " e.File ", Line: " e.Line)
         }
     }
 

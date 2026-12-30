@@ -1,8 +1,8 @@
 /************************************************************************
  * @description A class to encapsulate often used functions to manipulate the clipboard or interact with highlighted text
  * @author tomshi
- * @date 2026/12/11
- * @version 1.1.3
+ * @date 2026/12/30
+ * @version 1.1.4
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -100,7 +100,7 @@ class clip {
             searchString := A_Clipboard
         }
         newClip := StrReplace(searchString, "&", "%26")
-        newClip := StrReplace(searchString, A_Space, "+")
+        newClip := StrReplace(newClip, A_Space, "+")
         Run(Format('{1} {2}' , browser, url newClip))
         if IsSet(store) && isObjHasProp(store, "storedClip", false)
             this.returnClip(store.storedClip)

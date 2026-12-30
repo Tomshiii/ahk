@@ -17,6 +17,9 @@ getPath(name, dashPos, &checklist, &logs, &path)
     entirePath := SubStr(name, dashPos + "2", length)
     pathlength := StrLen(entirePath)
     finalSlash := InStr(entirePath, "\",, -1)
+    ;// no backslash in the title's path -> InStr returns 0 and SubStr would get a length of -1, silently truncating the end of the path
+    if !finalSlash
+        return false
     path := SubStr(entirePath, 1, finalSlash - "1")
     checklist := path "\checklist.ini"
     logs := path "\checklist_logs.txt"

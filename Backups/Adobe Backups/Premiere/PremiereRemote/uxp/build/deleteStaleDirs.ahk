@@ -24,8 +24,8 @@ extensions := [
     ["AERemote",       "de.sebinside.aeremote_"]
 ]
 for ext in extensions {
-    while installed := getExtensionVersion(ext[1], true) {
-        try DirDelete(installed.dir "\" ext[2] installed.version, true)
+    loop files ptf.ProgCommon "\Adobe\UXP\Plugins\External\" ext[2] "*", "D" {
+        try DirDelete(A_LoopFilePath, true)
         catch
             ExitApp(CONST.ErrorCode.PREMIEREREMOTE_DELETE_STALE_DIRS_FAIL)
     }

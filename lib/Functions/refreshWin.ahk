@@ -21,7 +21,9 @@ refreshWin(window, runTarget, RunAs := false)
             window := WinGet.Title()
             switch WinGetProcessName(window) {
                 case "Notepad.exe":
-                    for process in ComObjGet("winmgmts:").ExecQuery("Select * from Win32_Process where Name='notepad.exe'")
+                    ;// filter by the active window's PID, otherwise the loop keeps the CommandLine
+                    ;// of the last notepad process instead of this one
+                    for process in ComObjGet("winmgmts:").ExecQuery("Select * from Win32_Process where Name='notepad.exe' AND ProcessId=" WinGetPID(window))
                         runTarget := process.CommandLine
                 case "explorer.exe":
                     hwnd := WinExist(window)

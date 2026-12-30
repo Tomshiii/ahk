@@ -7,8 +7,6 @@
 
 if !WinExist(ae.winTitle)
     return
-if !WinExist(ae.winTitle)
-    return
 if !WinActive(ae.winTitle)
     switchTo.AE()
 

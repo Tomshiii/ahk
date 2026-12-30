@@ -64,7 +64,7 @@ check()
 
                         }
                     } else {
-                        ProcessClose(window)
+                        try ProcessClose(WinGetPID(window))
                         window := winExt.ExistRegex(script.Name,,,, true)
                         if window {
                             try winExt.CloseRegex(window,,,, true)
@@ -72,6 +72,9 @@ check()
                         }
                         Critical("Off")
                     }
+                } catch {
+                    ;// otherwise an error here would leave this thread critical
+                    Critical("Off")
                 }
             }
         windows .= script.Name "`n"

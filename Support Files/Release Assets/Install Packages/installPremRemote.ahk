@@ -3,7 +3,6 @@
 #Include Classes\Apps\docker.ahk
 #Include Classes\errorLog.ahk
 #Include Classes\cmd.ahk
-#Include Classes\Apps\docker.ahk
 #Include Classes\constants.ahk
 ; }
 
@@ -86,9 +85,16 @@ installCEP(name) {
 
     ;// rebuild if files were copied (bit 1), stale files were removed (bit 2), or this is a fresh install
     if (code & 3) || !DirExist(dst "\client\node_modules") || !DirExist(dst "\host\node_modules") {
-        cmd.run(,, false, "npm i", dst "\client", "Hide")
-        cmd.run(,, false, "npm i", dst "\host", "Hide")
-        cmd.run(,, false, "npm run build", dst "\host", "Hide")
+        instClient := cmd.run(,, false, "npm i", dst "\client", "Hide")
+        instHost   := cmd.run(,, false, "npm i", dst "\host", "Hide")
+        buildHost  := cmd.run(,, false, "npm run build", dst "\host", "Hide")
+        if instClient.exitCode != 0 || instHost.exitCode != 0 || buildHost.exitCode != 0 {
+            if !ec {
+                errorLog(TargetError("Failed to build " name ". Please make sure NodeJS is installed, then run`n" installDir "\Support Files\Release Assets\Install Packages\installPremRemote.ahk", -1),,, 1)
+                return false
+            }
+            ExitApp(CONST.ErrorCode.PNPM_INSTALL_FAILED)
+        }
     }
     RunWait(installDir "\Streamdeck AHK\PremiereRemote\resetNPM.ahk 0 1 " name)
     return true

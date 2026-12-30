@@ -2,8 +2,8 @@
  * @description A collection of functions that run on `My Scripts.ahk` Startup
  * @file Startup.ahk
  * @author tomshi
- * @date 2026/12/26
- * @version 1.9.27
+ * @date 2026/12/30
+ * @version 1.9.28
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -108,31 +108,6 @@ class Startup {
     }
 
     /**
-     * determines whether to download the ahk exe or .zip folder
-     * @param {Number} version the latest version of my ahk scripts
-     * @returns On success returns a string containing either `exe` or `zip`. Else returns `false`
-     */
-    __exeOrzip(version) {
-        __request(filetype, version) {
-            whr := ComObject("WinHttp.WinHttpRequest.5.1")
-            whr.Open("GET", "https://github.com/Tomshiii/ahk/releases/download/" version "/" version "." filetype, true)
-            whr.Send()
-            ; Using 'true' above and the call below allows the script to remain responsive.
-            whr.WaitForResponse()
-            return whr.ResponseText
-        }
-        checkEXE := __request("exe", version)
-        if checkEXE != "Not Found"
-            return "exe"
-        checkZip := __request("zip", version)
-        if checkZip != "Not found"
-            return "zip"
-        ToolTip("")
-        MsgBox("Couldn't find the latest release to download")
-        return false
-    }
-
-    /**
      * This function will (on first startup, NOT a refresh of the script) check which version of the script you're running, cross reference that with the latest release on github and alert the user if there is a newer release available with a prompt to download as well as showing a changelog.
      *
      * Which branch the user wishes to check for (either beta, or main releases) can be determined by either right clicking on `My Scripts.ahk` in the task bar and clicking  `Settings`, or by accessing `settingsGUI()` (by default `#F1`)
@@ -200,26 +175,16 @@ class Startup {
                 ;set cancel button
                 MyGui.AddButton("Default X+5", "Cancel").OnEvent("Click", closegui)
                 ;set "skip this version" checkbox
-                MyGui.AddCheckbox("xs-175 Ys-30", "Skip this Version").OnEvent("Click", (guiCtrl, *) => ((UserSettings["skipVersion"] := (guiCtrl.Value = 1) ? version : this.origSkipVer)))
+                MyGui.AddCheckbox("xs-175 Ys-30", "Skip this Version").OnEvent("Click", (guiCtrl, *) => CLSID_Objs.writeProp("UserSettings", "skipVersion", (guiCtrl.Value = 1) ? version : this.origSkipVer))
                 ;set "don't prompt again" checkbox
-                MyGui.AddCheckbox("xs-175 Y+5", "Don't prompt again").OnEvent("Click", (guiCtrl, *) => (UserSettings["update_check"] := guiCtrl.Value))
+                MyGui.AddCheckbox("xs-175 Y+5", "Don't prompt again").OnEvent("Click", (guiCtrl, *) => CLSID_Objs.writeProp("UserSettings", "update_check", (guiCtrl.Value = 1)))
                 ;set beta checkbox
                 betaCheck := (UserSettings["beta_update_check"] = true)
                     ? MyGui.Add("Checkbox", "Checked1 Y+5", "Check for Pre-Releases")
                     : MyGui.Add("Checkbox", "Checked0 Y+5", "Check for Pre-Releases")
-                betaCheck.OnEvent("Click", (guiCtrl, *) => (UserSettings["beta_update_check"] := guiCtrl.Value, sleep(500), Run(A_ScriptFullPath)))
+                betaCheck.OnEvent("Click", (guiCtrl, *) => (CLSID_Objs.writeProp("UserSettings", "beta_update_check", (guiCtrl.Value = 1)), sleep(500), Run(A_ScriptFullPath)))
 
                 MyGui.Show()
-                prompt(which, guiCtrl, *) {
-                    switch which {
-                        case "prompt": UserSettings["update_check"] := (guiCtrl.Value = 0) ? true : false
-                        case "prerelease":
-                            UserSettings["beta_update_check"] := (guiCtrl.value = 0) ? false : true
-                            sleep 500
-                            Run(A_ScriptFullPath)
-                        case "skip": UserSettings["skipVersion"] := (guiCtrl.Value = 1) ? version : this.origSkipVer
-                    }
-                }
                 githubButton(*) {
                     if !WinExist("Tomshiii/ahk") {
                         Run("https://github.com/tomshiii/ahk/releases")
@@ -490,24 +455,28 @@ class Startup {
 
         operatePrem := false, operateAE := false
 
+        liveSettings := false
+        try liveSettings := CLSID_Objs.load('UserSettings')
+
         if !premNotFound {
             if VerCompare(premExeVer, StrReplace(this.UserSettings.premVer, "v", "")) != 0 || ptf.PremYearVer != setPremYear {
                 operatePrem := true
-                try liveSettings := CLSID_Objs.load('UserSettings')
-                liveSettings.premVer   := premExeVer != false ? "v" premExeVer : this.UserSettings.premVer
-                liveSettings.prem_year := SubStr(A_YYYY, 1, 2) setPremYear
-                liveSettings := ""
+                if liveSettings {
+                    liveSettings.premVer   := premExeVer != false ? "v" premExeVer : this.UserSettings.premVer
+                    liveSettings.prem_year := SubStr(A_YYYY, 1, 2) setPremYear
+                }
             }
         }
         if !aeNotFound {
             if VerCompare(aeExeVer, StrReplace(this.UserSettings.aeVer, "v", "")) != 0  || ptf.aeYearVer != setAEYear {
                 operateAE := true
-                try liveSettings := CLSID_Objs.load('UserSettings')
-                liveSettings.aeVer     := aeExeVer != false   ? "v" aeExeVer   : this.UserSettings.aeVer
-                liveSettings.ae_year   := SubStr(A_YYYY, 1, 2) setAEYear
-                liveSettings := ""
+                if liveSettings {
+                    liveSettings.aeVer     := aeExeVer != false   ? "v" aeExeVer   : this.UserSettings.aeVer
+                    liveSettings.ae_year   := SubStr(A_YYYY, 1, 2) setAEYear
+                }
             }
         }
+        liveSettings := ""
         if this.UserSettings.show_adobe_vers_startup = true
             __notifyVers()
         if operatePrem = true || operateAE = true {
@@ -552,7 +521,9 @@ class Startup {
                 continue
             }
             previousFolder := ""
-            checkEmpty := FileRead(currentFile) != "" ? false : true
+            checkEmpty := currFileMap.Count = 0
+            if checkEmpty && !FileExist(previousFile)
+                continue
             fileToCheck := (needsNewFile = false && checkEmpty = false) ? currFileMap : JSON.parse(FileRead(previousFile))
             for k, v in fileToCheck {
                 if A_Index != fileToCheck.Count
@@ -583,8 +554,6 @@ class Startup {
      */
     trayMen() {
         this.activeFunc := StrReplace(A_ThisFunc, "Startup.Prototype.", "Startup.") "()"
-        check := this.UserSettings.update_check
-        shortcutLink := A_AppData "\Microsoft\Windows\Start Menu\Programs\Startup\" A_ScriptName " - Shortcut.lnk"
         startingVal := 4
         /** Cuts the need to adjust values everytime I want to shuffle something */
         __addAndIncrement(text, funcObj?) {
@@ -595,7 +564,6 @@ class Startup {
         startingVal++
         ; __addAndIncrement("") ;adds a divider bar
         __addAndIncrement("Settings (GUI)", (*) => settingsGUI())
-        startupTray(startingVal)
         startingVal++
         __addAndIncrement("Reload UIA", (*) => (premUIA_Values.forceReset(), prem.getTimeline(, true)))
         __addAndIncrement("") ;adds a divider bar
@@ -667,13 +635,17 @@ class Startup {
                 submenuHotkeyless.Disable("Reboot HotkeylessAHK")
             case !hotkeyHWND && FileExist(ptf['HotkeylessAHK']):
                 try Run(ptf['HotkeylessAHK'])
-                if !winExt.WaitRegex(hotkeylessTitle,, 2, ignore) {
-                    notifyExt.showIfNotExist("traymenuHotkeylessClosed",, 'HotkeylessAHK is currently: Closed',, 'Windows Default',, 'theme=Dark dur=6 bdr=0xFF6F55 show=Fade@50 hide=Fade@250 maxW=400 pos=TR')
-                    __disableHotkeyless()
-                }
-                else {
-                    notifyExt.showIfNotExist("traymenuHotkeylessOpen",, 'HotkeylessAHK is currently: Open',, 'Windows Information Bar',, 'theme=Dark dur=6 bdr=Lime show=Fade@250 hide=Fade@250 maxW=400 pos=TR')
-                    __enableHotkeyless()
+                ;// one-shot timer so tray-menu construction doesn't block startup for up to 2s
+                SetTimer(__waitForHotkeyless, -250)
+                __waitForHotkeyless() {
+                    if !winExt.WaitRegex(hotkeylessTitle,, 2, ignore) {
+                        notifyExt.showIfNotExist("traymenuHotkeylessClosed",, 'HotkeylessAHK is currently: Closed',, 'Windows Default',, 'theme=Dark dur=6 bdr=0xFF6F55 show=Fade@50 hide=Fade@250 maxW=400 pos=TR')
+                        __disableHotkeyless()
+                    }
+                    else {
+                        notifyExt.showIfNotExist("traymenuHotkeylessOpen",, 'HotkeylessAHK is currently: Open',, 'Windows Information Bar',, 'theme=Dark dur=6 bdr=Lime show=Fade@250 hide=Fade@250 maxW=400 pos=TR')
+                        __enableHotkeyless()
+                    }
                 }
         }
         A_TrayMenu.Insert(startingVal "&", "HotkeylessAHK", submenuHotkeyless)
@@ -1130,7 +1102,7 @@ class Startup {
      */
     __checkForReloadAttempt(funcName) {
         this.__createTrackReloads()
-        readIni := IniRead(this.trackReloadsIni, "Track", funcName, A_YYYY "_" A_MM "_" A_DD)
+        readIni := IniRead(this.trackReloadsIni, "Track", funcName, "false")
         if readIni = A_YYYY "_" A_MM "_" A_DD {
             notifyExt.showIfNotExist("checkMultipleReloads",, funcName '() appears to be attempting to reload multiple times, this may be because something is stopping it from progressing forward.`n`nThis function will no longer reload today, if this was unintentional it is recommended you report this issue on Github as a bug, otherwise a manual reload is required.', 'C:\Windows\System32\imageres.dll|icon80',,, 'dur=10 pos=BR bdr=0xD50000 maxW=400')
             if !IsObject(this.UserSettings)
@@ -1141,7 +1113,7 @@ class Startup {
         return true
     }
 
-    iniList := ["generate", "gitBranchCheck", "checkDark", "adobeVerOverride"]
+    iniList := ["generate", "gitBranchCheck", "checkDark", "adobeVerOverride", "checkVersJSON"]
     trackReloadsIni := A_MyDocuments "\tomshi\track_reloads.ini"
 
     /** a helper function to create the initial ini file or to add any new values */

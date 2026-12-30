@@ -170,12 +170,16 @@ That block is the file's own doc header — treat it as law: **compare directly,
 
 ## AHK v2 syntax rules that bite
 
-Verified against `/Validate` on the installed 2.0.35 — these are compile-time errors, not style:
+Verified against the installed 2.0.35 runtime — these are compile-time errors, not style:
 
 - **No single-line braced bodies.** `Foo() { return 1 }` is a compile error. Put the `{` at the end of the header line (OTB) and keep every statement on its own line. Same for `try X catch as e { … }` squashed onto one line.
 - **Unknown identifiers fail at compile time**, so `null` only exists where `null.ahk` is in scope (via `#Include Classes\null.ahk` or lib autoload). A missing include shows up as "can't compile", not a runtime `null` mismatch.
 - **Inside a lambda body or call arguments, `=` reads as a named argument:** `() => (x = null)` is a syntax error, `() => (x == null)` compiles. So `=` comparisons belong in statement position (`if`, or `y := (x = null)`), which is exactly how the repo writes them.
 - **`switch` and `if` are statements**, not expressions — no `x := if …`, and no `(switch …)` inside a lambda. Assign first, or return from inside the branches.
+- **`StrTitle` exists** on 2.0.x and works — don't "fix" calls to it.
+- **`StrReplace`'s 4th positional parameter is `OutputVarCount`, not `Limit`.** `StrReplace(h, "X", "y", 1, &c)` replaces *every* occurrence. To cap replacements pass it by name: `StrReplace(h, "X", "y", , &c, 1)`.
+- **`=` / `!=` are case-insensitive** for strings; only `==` / `!==` are case-sensitive.
+- **`ProcessClose` wants a PID, not an HWND.** `WinExist()`/`winExt.ExistRegex()` results must go through `WinGetPID()` first — passing a handle silently closes nothing.
 
 ## Error handling contract
 
@@ -313,6 +317,8 @@ firstNum := ih.Input
 9. `lib\Functions\getHotkeys.ahk` / `getHotkeysArr.ahk` are **Adobe keyboard-shortcut-map** readers (KSA), not AHK hotkey enumerators.
 10. `Backups\Old Code\` and `releases\**\*.exe` are dead reference material — never a style or logic source.
 11. `null` is a truthy object, not a null type — `if !func()` does **not** catch a `null` return; write `f := func()` then `if !f || f == null`.
+12. `%APPDATA%\tomshi\lib` is a **junction to this repo's `lib\`** — edits to repo lib files are instantly live for every script that includes them (on next run/reload).
+13. `C:\Program Files\AutoHotkey\Compiler\Ahk2Exe.exe` is a v1.1.37 binary; `/Validate` reports "Failed to compile" even for trivial valid scripts. There is no working syntax checker here — verify changes by reading, and never run scripts to test them (AGENTS.md).
 
 ## Verifying your change
 

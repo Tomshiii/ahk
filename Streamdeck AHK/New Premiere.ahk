@@ -19,6 +19,8 @@ SetDefaultMouseSpeed(0)
 
 pause.pause("autosave")
 pause.pause("adobe fullscreen check")
+;// if this script errors out part way through, the above scripts would be left paused
+OnExit(ExitFunc)
 
 if !SelectedFolder := genProjDirs() {
     pause.pause("autosave")
@@ -93,3 +95,11 @@ switchTo.Premiere()
 pause.pause("autosave")
 pause.pause("adobe fullscreen check")
 block.Off()
+
+;// only unpause on an unexpected exit - the expected exits above already unpause
+ExitFunc(ExitReason, ExitCode) {
+    if ExitReason = "Error" {
+        pause.pause("autosave")
+        pause.pause("adobe fullscreen check")
+    }
+}

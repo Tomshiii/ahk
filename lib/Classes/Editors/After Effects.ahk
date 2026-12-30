@@ -3,8 +3,8 @@
  * Functions are not guaranteed to work correctly on previous versions of AE. Please see the version number below to know which version of AE I am currently using for testing.
  * @aeVer 27.0.1
  * @author tomshi
- * @date 2026/12/22
- * @version 1.8.2
+ * @date 2026/12/30
+ * @version 1.8.3
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -75,6 +75,7 @@ class AE extends AdobeRemoteUXP {
                         try this.%propName% := propVal
                     }
                 }
+                activeObj := ""
             }
         }
 
@@ -160,8 +161,6 @@ class AE extends AdobeRemoteUXP {
             return false
         try {
             for i, v in timelineValsArr {
-                if Mod(i, 2) != 0
-                    continue
                 if v = "timelineVals"
                     continue
                 if this.%v% != ae_timelineVals[v]
@@ -179,13 +178,13 @@ class AE extends AdobeRemoteUXP {
      * @param {Boolean} tools whether you wish to have tooltips appear informing the user about timeline values
      * @returns {Boolean}
      */
-	static __setTimelineValues(tools := true) {
-		if !this.__checkTimelineValues() {
-			if !this.getTimeline(tools)
-				return false
-		}
-		return true
-	}
+    static __setTimelineValues(tools := true) {
+        if !this.__checkTimelineValues() {
+            if !this.getTimeline(tools)
+                return false
+        }
+        return true
+    }
 
     /**
      * Determines the timeline coordinates. Will pull values from the `ae` object shared by `Core Functionality.ahk` if they have already been set.
@@ -233,12 +232,18 @@ class AE extends AdobeRemoteUXP {
             return false
         }
         coord.s()
-        aeWin := uia.ElementFromHandle(getTitle.winTitle,, false)
-        timelinePanel := aeWin.FindElement({Type: 50033, Name: "AE Timeline"})
-        searchBars := timelinePanel.FindElements({Type: 50014, Name: "UI_ScrollBar"})
-        wholePanel := {x1: timelinePanel.location.x, x2: timelinePanel.location.x+timelinePanel.location.w, y1: timelinePanel.location.y, y2: timelinePanel.location.y+timelinePanel.location.h}
-        ; scroll1 := {x1: searchBars[1].location.x, x2: searchBars[1].location.x+searchBars[1].location.w, y1: searchBars[1].location.y, y2: searchBars[1].location.y+searchBars[1].location.h}
-        scroll2 := {x1: searchBars[2].location.x, x2: searchBars[2].location.x+searchBars[2].location.w, y1: searchBars[2].location.y, y2: searchBars[2].location.y+searchBars[2].location.h}
+        try {
+            aeWin := uia.ElementFromHandle(getTitle.winTitle,, false)
+            timelinePanel := aeWin.FindElement({Type: 50033, Name: "AE Timeline"})
+            searchBars := timelinePanel.FindElements({Type: 50014, Name: "UI_ScrollBar"})
+            wholePanel := {x1: timelinePanel.location.x, x2: timelinePanel.location.x+timelinePanel.location.w, y1: timelinePanel.location.y, y2: timelinePanel.location.y+timelinePanel.location.h}
+            ; scroll1 := {x1: searchBars[1].location.x, x2: searchBars[1].location.x+searchBars[1].location.w, y1: searchBars[1].location.y, y2: searchBars[1].location.y+searchBars[1].location.h}
+            scroll2 := {x1: searchBars[2].location.x, x2: searchBars[2].location.x+searchBars[2].location.w, y1: searchBars[2].location.y, y2: searchBars[2].location.y+searchBars[2].location.h}
+        } catch {
+            Critical("Off")
+            keys.allWait()
+            return false
+        }
 
 
         if (!this._scan.Image(ptf.AE "graph.png",, &x, &y) && !this._scan.Image(ptf.AE "graph2.png",, &x, &y)) || !this._scan.Image(ptf.AE "marker.png",, &endX, &endY) {
@@ -1048,8 +1053,11 @@ class AE extends AdobeRemoteUXP {
             case true:    which := 'isSelectedSingle'
             case "multi": which := 'isSelectedMultiple'
         }
-        return (!IsSet(which) ? null
-                              : (this.__remoteCEP(which) = false ? false : true))
+        if !IsSet(which)
+            return null
+        selected := this.__remoteCEP(which)
+        ;// `__remoteCEP()` returns `null` on failure, which is truthy, so compare both states
+        return !(selected == false || selected == null)
     }
 
     /** A function to simply copy the current anchor point coordinates and transfer them to the position value. This function is designed for use in the `Transform` Effect and not the motion tab. */
@@ -1099,7 +1107,9 @@ class AE extends AdobeRemoteUXP {
      */
     static isToolSelected(toolName, returnObj := false) {
         try n := WinGet.AEName()
-        if !WinActive(this.winTitle) && !WinActive(this.class) && (IsSet(n) && isObjHasProp(n, 'wintitle', false) && n.wintitle != "") {
+        ;// `WinGet.AEName()` returns `false` (not an error) when AE isn't open, so bail before `n.winTitle` is used
+        if !IsSet(n) || !n || Type(n) != "Object" || !isObjHasProp(n, 'winTitle', false)
+            || (!WinActive(this.winTitle) && !WinActive(this.class)) {
             return (returnObj=false) ? null : {error: true, selected: null, toolEl: null, tool: null, aeUIA: null}
         }
         engName := this.__englishTool(toolName)
@@ -1395,7 +1405,7 @@ class AE extends AdobeRemoteUXP {
     __Delete() {
         try WinEvent.Stop('Exist', this.windowLocale_SaveProj A_Space this.exeTitle)
         try WinEvent.Stop('Close', this.windowLocale_SaveProj A_Space this.exeTitle)
-	}
+    }
 }
 
 class aeDict extends AdobeDict {

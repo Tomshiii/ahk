@@ -1,8 +1,8 @@
 /************************************************************************
  * @description parse premiere xml, excalibur xml, photoshop xml, and after effects ini keyboard shortcut files
  * @author tomshi
- * @date 2026/10/06
- * @version 1.3.1
+ * @date 2026/12/30
+ * @version 1.3.2
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -133,9 +133,9 @@ class adobeXML {
     }
 
     __isFKey(key) {
-        if StrLen(key) <= 3 && SubStr(key, 1, 1) == "F"
+        if RegExMatch(key, "^F\d{1,2}$")
             return "{" key "}"
-        return key
+        return ""
     }
 
     /**
@@ -178,6 +178,7 @@ class adobeXML {
             builtHotkey := builtHotkey nextKey
             if !plus
                 break
+            baseHotkey := SubStr(baseHotkey, plus + 1)
         }
         return builtHotkey
     }
@@ -288,9 +289,9 @@ class adobeXML {
             return {isSet: false}
         if StrLen(firstHotkey) = 1
             return StrLower(firstHotkey)
-        buildHotkey := InStr(firstHotkey, "Ctrl+",, 1, 1) ? "^" : firstHotkey
-        buildHotkey := InStr(buildHotkey, "Alt+",, 1, 1) ? "!" : buildHotkey
-        buildHotkey := InStr(buildHotkey, "Shift+",, 1, 1) ? "+" : buildHotkey
+        buildHotkey := InStr(firstHotkey, "Ctrl+",, 1, 1)  ? "^"             : ""
+        buildHotkey := InStr(firstHotkey, "Alt+",, 1, 1)   ? buildHotkey "!" : buildHotkey
+        buildHotkey := InStr(firstHotkey, "Shift+",, 1, 1) ? buildHotkey "+" : buildHotkey
         baseHotkey := this.__clearHotkey(firstHotkey)
         return this.__generateAHKkeys(baseHotkey, buildHotkey)
     }

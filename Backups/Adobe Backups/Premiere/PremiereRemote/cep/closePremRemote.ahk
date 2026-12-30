@@ -7,8 +7,6 @@
 
 if !WinExist(prem.winTitle)
     return
-if !WinExist(prem.winTitle)
-    return
 if !WinActive(prem.winTitle)
     switchTo.Premiere()
 

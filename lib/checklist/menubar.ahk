@@ -157,10 +157,14 @@ updateCheck(Item, *)
     if !FileExist(settingsFile)
         {
             string := getHTML("https://raw.githubusercontent.com/Tomshiii/ahk/" tree "/checklist.ahk")
-            if string = 0
+            ;// getHTML returns false when there's no connection and null when the page comes back as an error body; null is an object, so `if string = 0` would miss it
+            if !string || string == null
                 return
             startPos := InStr(string, "version := ", 1, 1, 1)
             endpos := InStr(string, '"',, startPos, 2)
+            ;// the version line wasn't found; bail before SubStr hands VerCompare an empty string
+            if !startPos || !endpos
+                return
             latestVer := SubStr(string, startpos + 12, endpos - (startPos + 12))
             if VerCompare(latestVer, version) > 0
                 {
@@ -212,6 +216,9 @@ updateCheck(Item, *)
                 return
             startPos := InStr(string, "version := ", 1, 1, 1)
             endpos := InStr(string, '"',, startPos, 2)
+            ;// the version line wasn't found; bail before SubStr hands VerCompare an empty string
+            if !startPos || !endpos
+                return
             latestLocalVer := SubStr(string, startpos + 12, endpos - (startPos + 12))
             if VerCompare(latestLocalVer, version) > 0
                 {
