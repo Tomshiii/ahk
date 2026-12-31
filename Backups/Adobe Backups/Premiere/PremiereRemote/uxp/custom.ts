@@ -1284,6 +1284,7 @@ export async function changeAllAudioLevels(levelInDb: number): Promise<void> {
  */
 export async function loadInSourceMonitor(itemPath: string): Promise<boolean> {
     const loadItem = await helpers.projItemByPath(itemPath);
+    if (!loadItem) return false;
     return await ppro.SourceMonitor.openProjectItem(loadItem);
 }
 
