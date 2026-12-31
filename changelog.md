@@ -146,6 +146,13 @@ My yt-dlp downloader script has been completely reimagined to offer a more strea
 - ✅ Fixed `checkVersJSON()` being permanently blocked when its tracking ini key is missing
 - ✅ Fixed the tray menu blocking startup for up to 2 seconds
 
+### 📝 `discord {`
+- 📋 `DMs()` can now invoke the action no matter how scrolled the user is in their server list
+
+📍 `Unread()`
+- ✅ Fixed `"servers"` failing to find the currently selected server and throwing
+- ✅ Fixed `"channels"` throwing if the user is in any of the other options (ie. `Friends`/`Shop`/etc)
+
 ## Other Changes
 - ❌ Removed and moved `..\Support Files\Mouse Stuff` => `tomshi-hotkeys` repo
 - ✏️ Added `toggle-hidden.ahk`/`toggle-hidden.ps1`

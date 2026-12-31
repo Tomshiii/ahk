@@ -1,8 +1,8 @@
 /************************************************************************
  * @description Speed up interactions with discord. Use this class at your own risk! Automating discord is technically against TOS!!
  * @author tomshi
- * @date 2026/12/30
- * @version 1.8.4
+ * @date 2026/12/31
+ * @version 1.8.5
  ***********************************************************************/
 
 ; { \\ #Includes
@@ -248,50 +248,50 @@ class discord {
 
         switch which {
             case "servers":
-                getServerName := (headerText = true || !InStr(currentTitle, "|") && SubStr(currentTitle, 1, 1) = "@") ? "Direct Messages" : SubStr(currentTitle, start := InStr(currentTitle, "|", , -1) + 2, StrLen(currentTitle) - (start + 9))
-                sideBar := this.discordEl.FindElement({Type: 50026, Name: "Servers sidebar"})
-                try activeServer := sideBar.FindElement({ClassName:"selected__", matchmode:"Substring"}).Parent
+                sideBar := this.DiscordEl.FindElement({Type: 50026, Name: "Servers sidebar"})
+                try activeServer := sideBar.FindElement({ClassName:"(^|\s)selected_", matchmode:"RegEx"}).Parent
                 catch {
-                    errorLog(TargetError("Failed to find active server.", -1, getServerName),,, true)
+                    errorLog(TargetError("Failed to find active server.", -1, currentTitle),,, true)
                     return
                 }
-                findFirstGrey := __findGrey(xpos, ypos, true)
-                if !findFirstGrey
+                firstGrey := __findGrey(xpos, ypos, true)
+                if !firstGrey
                     return
-                serverY := (getServerName = "Direct Messages") ? activeServer.location.y + 1 : activeServer.location.y + 1
-                if findFirstGrey.y != serverY {
-                    __findGrey(xpos, ypos)
-                    try this.DiscordEl.WaitElement({Name: "Mark as Read", Type: 50000}, 2000).Invoke()
+                top := activeServer.location.y
+                bottom := top + activeServer.location.h
+                ;// if the first match is the active server's pill, start searching below it
+                if firstGrey.y >= top && firstGrey.y < bottom
+                    ypos := bottom
+                if !__findGrey(xpos, ypos)
                     return
-                }
-                ypos := activeServer.location.y + activeServer.location.h + 2
-                __findGrey(xpos, ypos)
                 try this.DiscordEl.WaitElement({Name: "Mark as Read", Type: 50000}, 2000).Invoke()
                 return
             case "channels":
-                if headerText = true {
-                    errorLog(TargetError("You're currently in Direct Messages, Channels don't exist.", -1),, true)
+                try channelList := this.DiscordEl.FindElement({Type: 50026, AutomationId: "channels"})
+                catch {
+                    errorLog(TargetError("No channel list found, you're probably not in a server.", -1),, true)
                     return
                 }
-                getLoc := this.DiscordEl.FindElement({Type: 50026, AutomationId: "channels"})
-
-                __findGrey(getLoc.location.x, getLoc.location.y, getLoc.location.h)
+                if !__findGrey(channelList.location.x, channelList.location.y)
+                    return
                 try this.DiscordEl.WaitElement({Name: "Mark as Read", Type: 50000}, 2000).Invoke()
                 return
         }
     }
 
     /**
-     * This function clicks the logo button in discord to access your friends/messages
+     * This function automates invoking the "Direct Messages" button in discord to access your friends/messages.
      */
     static DMs() {
-        WinActivate(this.winTitle)
-        block.On()
-        MouseGetPos(&origx, &origy)
-        MouseMove(34, 52, 2)
-        SendInput("{Click}")
-        MouseMove(origx, origy, 2)
-        block.Off()
+        if !WinActive(this.winTitle)
+            WinActivate(this.winTitle)
+        try {
+            discordWin := UIA.ElementFromHandle(this.exeTitle)
+            sideBar := discordWin.FindElement({Type: 50026, Name: "Servers sidebar"})
+            sideBar.FindElement({Type: 50020, Name: "Direct Messages"}).Parent.Invoke()
+        } catch {
+            errorLog(TargetError("Failed to invoke the Direct Messages button.", -1),, true)
+        }
     }
 
     /**
