@@ -8,7 +8,7 @@
  * Installs itself (to `%LocalAppData%\Programs\mult-dl`) and keeps its own copies of `yt-dlp`, `deno`, `ffmpeg` & `ffprobe` in `bin\`.
  * Each of those has its own command line that is started once and reused, with its own tab in the console.
  ***********************************************************************/
-global currentVer := "2.0.0-b6"
+global currentVer := "2.0.0"
 A_ScriptName := "mult-dl"
 setupTitle := "Setup - mult-dl" ;// title of the install / uninstall windows
 ;@Ahk2Exe-SetMainIcon E:\Github\ahk\Support Files\Icons\myscript.ico

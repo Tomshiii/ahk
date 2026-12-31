@@ -10,7 +10,7 @@ rebuildAE    := (a1 ?? true)
 incrementVer := (a2 ?? false)
 ;// CLI args arrive as strings, so "false"/"0" must be read as false
 if rebuildAE is String
-    rebuildAE := ("false" || rebuildAE = "0") ? false : true
+    rebuildAE := (rebuildAE = "false" || rebuildAE = "0") ? false : true
 if incrementVer is String
     incrementVer := (incrementVer = "true" || incrementVer = "1") ? true : false
 
