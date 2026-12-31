@@ -1,14 +1,14 @@
 /************************************************************************
  * @description a small gui to quickly download videos in multiple different ways
  * @author tomshi
- * @date 2026/12/18
+ * @date 2026/12/31
  * @ai_disclosure this script is ai assisted. GUI development really isn't my strong suit, or what I enjoy doing - and the intricacies of lower level windows api's/dlls are way outisde my knowledge base. As a result this script has only exponentially improved since getting assistance. Pull requests to unslop are always welcome.
  * Built with `AxAHK` (https://github.com/owhs/axahk).
  *
  * Installs itself (to `%LocalAppData%\Programs\mult-dl`) and keeps its own copies of `yt-dlp`, `deno`, `ffmpeg` & `ffprobe` in `bin\`.
  * Each of those has its own command line that is started once and reused, with its own tab in the console.
  ***********************************************************************/
-global currentVer := "2.0.0-b4"
+global currentVer := "2.0.0-b5"
 A_ScriptName := "mult-dl"
 setupTitle := "Setup - mult-dl" ;// title of the install / uninstall windows
 ;@Ahk2Exe-SetMainIcon E:\Github\ahk\Support Files\Icons\myscript.ico
@@ -760,6 +760,7 @@ class multiDL {
         g.OnBeforeClose(this.__beforeClose.Bind(this))
         g.Show()
         g.WaitReady()
+        this.__addNoticeButton()
         multiDL.__winIcon(g.Gui.Hwnd)
         this.__noFocusRing(this.g)
         for k, ctl in this.tc
@@ -829,8 +830,22 @@ class multiDL {
         }
     }
 
+    /** puts a (hidden) `Download` button in the info bar, just before its close button */
+    __addNoticeButton() {
+        try {
+            bar := this.g.El("notice")
+            btn := this.g.Doc.createElement("span")
+            btn.id := "noticeDl"
+            btn.className := "btn accent"
+            btn.innerText := "Download"
+            btn.style.cssText := "display:none;flex:none;margin:0 10px"
+            bar.insertBefore(btn, bar.querySelector(".close"))
+        }
+        this.g.On("click", "noticeDl", (*) => this.__updateClick()) ;// same as clicking the status bar
+    }
+
     /** shows a message in the info bar at the top. kind: info, success, warning or error */
-    __notice(kind, title, msg, autoHide := true) {
+    __notice(kind, title, msg, autoHide := true, download := false) {
         static icons := Map("info", "E946", "success", "E930", "warning", "E7BA", "error", "EA39")
         try {
             bar := this.g.El("notice")
@@ -847,6 +862,7 @@ class multiDL {
             above := 0
             try above := this.g.Doc.querySelector(".axsb").offsetHeight
             bar.style.bottom := (above + 12) "px"
+            this.g.El("noticeDl").style.display := download ? "" : "none" ;// only the "new version" notice has it
             bar.style.display := ""
         }
         ;// hide it again after 5 seconds (a newer notice restarts the countdown). Notices for work that is still going stay up (a period of 0 cancels the timer)
@@ -1585,7 +1601,7 @@ class multiDL {
 
             found := this.__checkExeUpdate()
             if found {
-                this.__notice("info", "Did you know?", "mult-dl v" this.newVer " is available. Click the update button in the status bar to download it.")
+                this.__notice("info", "Did you know?", "mult-dl v" this.newVer " is available.", false, true)
             } else if manual && !updated.Length && !failed && !justInstalled {
                 this.__notice("success", "You're up to date.", "No updates available.")
             }
