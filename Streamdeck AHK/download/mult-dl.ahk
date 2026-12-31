@@ -8,7 +8,7 @@
  * Installs itself (to `%LocalAppData%\Programs\mult-dl`) and keeps its own copies of `yt-dlp`, `deno`, `ffmpeg` & `ffprobe` in `bin\`.
  * Each of those has its own command line that is started once and reused, with its own tab in the console.
  ***********************************************************************/
-global currentVer := "2.0.0-b5"
+global currentVer := "2.0.0-b6"
 A_ScriptName := "mult-dl"
 setupTitle := "Setup - mult-dl" ;// title of the install / uninstall windows
 ;@Ahk2Exe-SetMainIcon E:\Github\ahk\Support Files\Icons\myscript.ico
@@ -390,12 +390,20 @@ class multiDL {
     static URL_DENO   := "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip"
     static URL_FFMPEG := "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
     static API_FFMPEG := "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest"
+    ;// license files, kept in `licenses\`. yt-dlp's release carries none of its own (its notes point at these two), deno's zip contains only deno.exe.
+    ;// ffmpeg needs no url - BtbN's zip brings a `LICENSE.txt` for the exact build (extracted in `__installOne`)
+    static URL_YTDLP_LICENSE     := "https://raw.githubusercontent.com/yt-dlp/yt-dlp/master/LICENSE"
+    static URL_YTDLP_THIRD_PARTY := "https://raw.githubusercontent.com/yt-dlp/yt-dlp/master/THIRD_PARTY_LICENSES.txt"
+    static URL_DENO_LICENSE := "https://raw.githubusercontent.com/denoland/deno/main/LICENSE.md"
+    ;// BtbN's gpl builds ship ffmpeg's COPYING.GPLv3 as the zip's `LICENSE.txt` (their build.sh copies `COPYING.GPLv3`), so this is the same text - used to backfill installs from before the licenses folder existed
+    static URL_FFMPEG_LICENSE := "https://raw.githubusercontent.com/FFmpeg/FFmpeg/master/COPYING.GPLv3"
     static PROG := "download:PROG|%(info.playlist_index)s|%(info.n_entries)s|%(info.format_id)s|%(progress._percent_str)s|%(progress.speed)s"
     static UNINSTALL_KEY := "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\MultiDownload"
 
     __New() {
         this.installDir := EnvGet("LOCALAPPDATA") "\Programs\mult-dl"
         this.binDir     := this.installDir "\bin"
+        this.licenseDir := this.installDir "\licenses"
         this.exeName    := "mult-dl.exe"
         this.requiredFilesDir := this.installDir "\data" ;// settings & logs
 
@@ -493,6 +501,7 @@ class multiDL {
     requiredFilesDir := ""
     installDir := ""
     binDir := ""
+    licenseDir := ""
     exeName := ""
     getFile := ""
     sh := Map()           ;// the persistent command lines: ytdlp, ffmpeg, ffprobe, app
@@ -630,7 +639,7 @@ class multiDL {
         if delBox.Value = 1
             remove := 'rmdir /s /q "' dir '"'
         else ;// everything except `data\`, so a later install finds the settings again
-            remove := 'rmdir /s /q "' dir '\bin" & rmdir /s /q "' dir '\tmp" & rmdir /s /q "' dir '\run" & del /q "' dir '\' this.exeName '" "' dir '\update.exe"'
+            remove := 'rmdir /s /q "' dir '\bin" & rmdir /s /q "' dir '\licenses" & rmdir /s /q "' dir '\tmp" & rmdir /s /q "' dir '\run" & del /q "' dir '\' this.exeName '" "' dir '\update.exe"'
         ;// run from the temp folder, a folder can't be removed while it is a process's working directory
         Run(A_ComSpec ' /c ping 127.0.0.1 -n 3 >nul & ' remove, A_Temp, "Hide")
         ExitApp()
@@ -1465,14 +1474,18 @@ class multiDL {
                 release := this.__ffmpegRemote()
                 if this.__fetch(IsObject(release) ? release.url : multiDL.URL_FFMPEG, tmp "\ffmpeg.zip") {
                     DirCreate(tmp "\ff")
-                    ;// only the two programs are needed, not ffplay or the docs
-                    this.sh["app"].Run(Format('tar.exe -xf "{1}" -C "{2}" "*/bin/ffmpeg.exe" "*/bin/ffprobe.exe"', tmp "\ffmpeg.zip", tmp "\ff"))
+                    ;// only the two programs are needed, not ffplay or the docs (the license file that comes with the build is kept)
+                    this.sh["app"].Run(Format('tar.exe -xf "{1}" -C "{2}" "*/bin/ffmpeg.exe" "*/bin/ffprobe.exe" "*/LICENSE.txt"', tmp "\ffmpeg.zip", tmp "\ff"))
                     moved := 0
                     loop files tmp "\ff\*.exe", "R" {
                         if A_LoopFileName = "ffmpeg.exe" || A_LoopFileName = "ffprobe.exe" {
                             FileMove(A_LoopFileFullPath, this.binDir "\" A_LoopFileName, true)
                             moved++
                         }
+                    }
+                    loop files tmp "\ff\*\LICENSE.txt" {
+                        DirCreate(this.licenseDir)
+                        FileMove(A_LoopFileFullPath, this.licenseDir "\ffmpeg-LICENSE.txt", true)
                     }
                     if moved = 2 {
                         ;// which release is installed (blank for the development build, so the next check moves to a release)
@@ -1504,6 +1517,25 @@ class multiDL {
         }
         this.__notice("success", "Ready.", "yt-dlp, deno and ffmpeg are installed.")
         return true
+    }
+
+    /**
+     * makes sure the license files of the installed tools are in `licenses\`. yt-dlp & deno update themselves in place and their releases carry no license file,
+     * so they are fetched from their repos. ffmpeg's comes with its zip and is kept by `__installOne()`; the url is only a fallback for installs that
+     * predate this folder. A file that is already there is left alone
+     */
+    __ensureLicenses() {
+        DirCreate(this.licenseDir)
+        if FileExist(this.binDir "\yt-dlp.exe") {
+            if !FileExist(this.licenseDir "\yt-dlp-LICENSE.txt")
+                this.__fetch(multiDL.URL_YTDLP_LICENSE, this.licenseDir "\yt-dlp-LICENSE.txt")
+            if !FileExist(this.licenseDir "\yt-dlp-THIRD_PARTY_LICENSES.txt")
+                this.__fetch(multiDL.URL_YTDLP_THIRD_PARTY, this.licenseDir "\yt-dlp-THIRD_PARTY_LICENSES.txt")
+        }
+        if FileExist(this.binDir "\deno.exe") && !FileExist(this.licenseDir "\deno-LICENSE.txt")
+            this.__fetch(multiDL.URL_DENO_LICENSE, this.licenseDir "\deno-LICENSE.txt")
+        if FileExist(this.binDir "\ffmpeg.exe") && !FileExist(this.licenseDir "\ffmpeg-LICENSE.txt")
+            this.__fetch(multiDL.URL_FFMPEG_LICENSE, this.licenseDir "\ffmpeg-LICENSE.txt")
     }
 
     /** the newest ffmpeg release build as `{series, url}` (ie. series `9.0`), or `""` if it couldn't be found out */
@@ -1557,8 +1589,11 @@ class multiDL {
                 r := this.sh["ytdlp"].Run("yt-dlp --update-to nightly@latest")
                 if r.exitCode != 0
                     failed := true
-                else if RegExMatch(r.out, "i)updated yt-dlp|updating to")
+                else if RegExMatch(r.out, "i)updated yt-dlp|updating to") {
                     updated.Push("yt-dlp")
+                    ;// the bundled third-party licenses change with the build, so the copy in `licenses\` is stale now - deleting it makes `__ensureLicenses()` fetch it again below
+                    try FileDelete(this.licenseDir "\yt-dlp-THIRD_PARTY_LICENSES.txt")
+                }
 
                 this.g.Status("upd", "Checking deno...")
                 r := this.sh["app"].Run("deno upgrade")
@@ -1598,6 +1633,8 @@ class multiDL {
                     this.__notice("warning", "Couldn't check everything.", "Check your connection and try again.")
                 }
             }
+
+            this.__ensureLicenses()
 
             found := this.__checkExeUpdate()
             if found {
